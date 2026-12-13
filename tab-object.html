@@ -1,480 +1,413 @@
-<!-- file: tab-object.html -->
-
-<details>
-<summary class="nofrills">Setup</summary>
-
-  <a-code highlight="javascript">
-    // testObject.js
-    const testObject = {...}
-    export default testObject;
+<details name="obj-details" class="smooth">
+<summary>Model (testObject)</summary>
+  <a-code highlight="javascript" file="extra/testObject.js">
   </a-code>
+</details>
 
-  <a-code highlight>
+<details name="obj-details" class="smooth">
+<summary>Input Schema</summary>
+  <a-code highlight="javascript">
     <textarea>
-      <!-- index.html -->
-      &lt;head>
-        &lt;script type="importmap">
+      const inputSchema = {
+        inputs: [
           {
-            "imports": {
-              "testObject": "/path/to/testObject.js"
-            }
+            template: 'tpl-text',
+            label: 'Text Input',
+            model: 'testObject',
+            prop: 'textValue',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-color',
+            label: 'Color Input',
+            model: 'testObject',
+            prop: 'colorValue',
+            newval: '#ffa500',
+          },
+          {
+            template: 'tpl-select',
+            label: 'Select (label == value)',
+            model: 'testObject',
+            prop: 'selectedValue',
+            selectId: 'obj-select',
+            optionsProp: 'optionsA',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-select2',
+            label: 'Select (label != value)',
+            model: 'testObject',
+            prop: 'selectedValue',
+            selectId: 'obj-select2',
+            optionsProp: 'optionsB',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-select-multi',
+            label: 'Select (multiple)',
+            model: 'testObject',
+            prop: 'selectedArray',
+            selectId: 'obj-select-multi',
+            optionsProp: 'optionsA',
+            newval: 'bar, boom',
+          },
+          {
+            template: 'tpl-datalist',
+            label: 'Datalist',
+            model: 'testObject',
+            prop: 'optionsA',
+            listId: 'obj-datalist',
+            newval: 'bing, bang, boom',
+          },
+          {
+            template: 'tpl-checkbox-bool',
+            label: 'Checkbox (boolean)',
+            model: 'testObject',
+            prop: 'isChecked',
+            newval: false,
+          },
+          {
+            template: 'tpl-checkbox-value',
+            label: 'Checkbox value="bar"',
+            model: 'testObject',
+            prop: 'checkboxValue',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-radio',
+            label: 'Radio Inputs',
+            labelFoo: 'value="foo"',
+            labelBar: 'value="bar"',
+            model: 'testObject',
+            prop: 'selectedValue',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-buttonA',
+            label: 'Button (text & value mirror property)',
+            model: 'testObject',
+            prop: 'selectedValue',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-buttonB',
+            label: 'Button value="bar"',
+            model: 'testObject',
+            prop: 'selectedValue',
+            newval: 'foo',
+          },
+          {
+            template: 'tpl-buttonAlert',
+            label: 'Button (alert on click)',
+            model: 'testObject',
+            prop: 'selectedValue',
+            newval: 'Baz!',
+          },
+          {
+            template: 'tpl-range',
+            label: 'Range',
+            model: 'testObject',
+            prop: 'rangeValue',
+            newval: '95',
+          },
+          {
+            template: 'tpl-progress',
+            label: 'Progress',
+            model: 'testObject',
+            prop: 'rangeValue',
+            newval: '25',
+          },
+          {
+            template: 'tpl-editable',
+            label: 'div (contenteditable)',
+            model: 'testObject',
+            prop: 'editableValue',
+            newval: '<p><i>Bang</i></p>',
           }
-        </script>
-
-      </head>
+        ]
+      };
     </textarea>
   </a-code>
 </details>
 
-<details name="o-examples">
-<summary class="nofrills">Inputs</summary>
-  <a-bindgroup model="mod:testObject">
-    <a-repeat prop="sections">
+<details name="obj-details" class="smooth">
+<summary>Setup</summary>
+  <a-code highlight>
+    <textarea>
+      <!-- Simplified for illustration -->
+      <a-bindgroup model="testObject">
+        <a-repeat model="inputSchema" prop="inputs">
 
-      <template id="tmpl-section">
-        <section class="flex column stretch">
-          <div class="flex stretch">
+          <!-- wrapper [boilerplate] -->
+          <template>
+            <strong>Property:</strong>
+            <code>{{prop}}</code>
 
-            <div class="flex column flex1 card center">
-              <strong>
-                Property: <i>{{prop}}</i>
-              </strong>
+            <a-bind
+              model="{{model}}"
+              prop="{{prop}}">
 
-              <div class="flex center">
-                <a-bind pull prop="{{prop}}">
-                  <output for="{{inputId}}"></output>
-                </a-bind>
+              <output></output>
+            </a-bind>
 
-                <a-bind push prop={{prop}} event="click">
-                  <button value="{{newval}}">
-                    Set to "{{newval}}"
-                  </button>
-                </a-bind>
-              </div><!-- /output -->
-            </div><!-- /card -->
+            <a-bind
+              push model="{{model}}"
+              prop={{prop}}
+              event="click">
 
-            <a-repeat prop="control">
-              <template id="tmpl-basic">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
+              <button value="{{newval}}">
+                Set to: {{newval}}
+              </button>
+            </a-bind>
 
-                  <a-bind
-                    prop="{{prop}}">
-                    <input id="{{inputId}}" type="{{inputType}}" value="{{inputValue}}">
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
+            <strong>{{label}}:</strong>
 
-              <template id="tmpl-color">
-                <div class="flex column flex1 card center">
-                  <a-bind prop="{{prop}}" elem-prop="style.background">
-                    <label for="{{inputId}}">
-                      {{label}}
-                    </label>
-                  </a-bind>
+            <!-- templates with id are injected into the slot -->
+            <slot></slot>
 
-                  <a-bind
-                    prop="{{prop}}">
-                    <input id="{{inputId}}" type="{{inputType}}" value="{{inputValue}}">
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
+          </template>
 
-              <template id="tmpl-checkbox">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
+          <!--
+            The templates in the Examples are here.
+            They are direct children of <a-repeat>
+          -->
+        </a-repeat>
+      </a-bindgroup>
+    </textarea>
+  </a-code>
+</details>
 
-                  <a-bind
-                    prop="{{prop}}"
-                    elem-prop="{{elemProp}}">
-                    <input
-                      id="{{inputId}}"
-                      type="{{inputType}}">
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
+<details open name="obj-details" class="smooth">
+<summary>Examples</summary>
 
-              <template id="tmpl-input-arr">
-                <fieldset class="flex column flex1 card">
-                  <legend>{{label}}</legend>
+  <a-bindgroup model="testObject" class="flex column">
+    <a-repeat model="inputSchema" prop="inputs">
+      <!-- wrapper (boilerplate) template -->
+      <template>
+        <div class="flex stretch">
+          <!-- meta -->
+          <div class="card flex1 flex column">
+            <span>
+              <strong>Property:</strong>
+              <code>{{prop}}</code>
+            </span>
 
-                  <div>
-                    <label class="flex row-reverse">
-                        value="foo"
+            <div class="flex wrap">
+              <a-bind
+                model="{{model}}"
+                prop="{{prop}}">
 
-                      <a-bind prop="{{prop}}">
-                        <input
-                          id="input-arr-foo{{idx}}"
-                          type="{{inputType}}"
-                          name="input-arr-{{idx}}"
-                          value="foo">
-                      </a-bind>
-                    </label>
+                <output></output>
+              </a-bind>
 
-                    <label class="flex row-reverse">
-                        value="bar"
+              <a-bind
+                push model="{{model}}"
+                prop={{prop}}
+                event="click">
 
-                      <a-bind prop="{{prop}}">
-                        <input
-                          id="input-arr-bar{{idx}}"
-                          name="input-arr-{{idx}}"
-                          type="{{inputType}}"
-                          value="bar">
-                      </a-bind>
-                    </label>
-
-                    <label class="flex row-reverse">
-                        value="baz"
-
-                      <a-bind prop="{{prop}}">
-                        <input
-                          id="input-arr-baz{{idx}}"
-                          name="input-arr-{{idx}}"
-                          type="{{inputType}}"
-                          value="baz">
-                      </a-bind>
-                    </label>
-                  </div><!-- /input -->
-                </fieldset>
-              </template>
-
-              <template id="tmpl-select">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
-
-                  <a-bind prop="{{prop}}">
-                    <select id="{{inputId}}"></select>
-                  </a-bind>
-
-                  <a-repeat
-                    target="#{{inputId}}"
-                    prop="{{options}}"
-                    scope="mod:testObject">
-
-                    <template>
-                      <option value="{{value}}">{{label}}</option>
-                    </template>
-                  </a-repeat>
-                </div><!-- /card -->
-              </template>
-
-              <template id="tmpl-select-multi">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
-
-                  <a-bind
-                    prop="{{prop}}">
-                    <select multiple id="{{inputId}}"></select>
-                  </a-bind>
-
-                  <a-repeat
-                    target="#{{inputId}}"
-                    prop="{{options}}"
-                    scope="mod:testObject">
-
-                    <template>
-                      <option value="{{value}}">{{label}}</option>
-                    </template>
-                  </a-repeat>
-                </div><!-- /card -->
-              </template>
-
-              <template id="tmpl-button">
-                <div class="flex column flex1 card center">
-                  <label for={{inputId}}>
-                    {{label}}
-                  </label>
-
-                  <a-bind
-                    prop="button"
-                    elem-prop="{{elemProp}}"
-                    event="click"
-                    func="notify">
-                    <button id="{{inputId}}" value={{inputValue}}>
-                      Click Me!
-                    </button>
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
-
-              <template id="tmpl-progress">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
-
-                  <a-bind
-                    prop="{{prop}}">
-                    <progress id="{{inputId}}" value="{{inputValue}}" max="100">foo</progress>
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
-
-              <template id="tmpl-datalist">
-                <div class="flex column flex1 card center">
-                  <label for="{{inputId}}">
-                    {{label}}
-                  </label>
-
-                  <a-bind
-                    push
-                    prop="text"
-                    throttle="300">
-                    <input id="{{inputId}}" list="o-datalist">
-                  </a-bind>
-
-                  <datalist id="o-datalist"></datalist>
-
-                  <a-repeat
-                    target="#o-datalist"
-                    prop="{{prop}}"
-                    scope="mod:testObject">
-
-                    <template>
-                      <option value="{{item}}"></option>
-                    </template>
-                  </a-repeat>
-                </div><!-- /card -->
-              </template>
-
-              <template id="tmpl-double-bind">
-                <div class="flex column flex1 card center">
-                  <label for={{inputId}}>
-                    {{label}}
-                  </label>
-
-                  <a-bind
-                    prop="button"
-                    elem-prop="textContent">
-
-                    <a-bind
-                      prop="button"
-                      event="click"
-                      func="notify">
-                      <button id="{{inputId}}"></button>
-                    </a-bind>
-                  </a-bind>
-                </div><!-- /card -->
-              </template>
-            </a-repeat>
-
-          </div><!-- row -->
-
-          <details>
-            <summary id="{{inputId}}-details" class="nofrills">code</summary>
-            <div class="flex stretch">
-              <div class="flex1 card">
-                <a-code highlight>
-                  <textarea>{{outputCode}}</textarea>
-                </a-code>
-              </div><!-- card -->
-
-              <div class="flex1 card">
-                <a-code highlight>
-                  <textarea>{{inputCode}}</textarea>
-                </a-code>
-              </div><!-- card -->
-            </div><!-- row -->
-            <div class="flex column center card">
-                <strong>The Model</strong>
-              <a-code highlight="javascript">{{modelCode}}</a-code>
+                <button value="{{newval}}">
+                  Set to: {{newval}}
+                </button>
+              </a-bind>
             </div>
-          </details>
-        </section>
+          </div>
+
+          <!-- Input(s) -->
+          <div class="card flex1 flex column stretch center middle">
+            <strong style="text-align:center">{{label}}:</strong>
+            <!-- templates with id are injected into the slot -->
+            <slot></slot>
+          </div>
+        </div>
+
+        <details class="smooth">
+          <summary class="nofrills">Code</summary>
+          <a-code highlight>
+            <textarea>{{code}}</textarea>
+          </a-code>
+        </details>
         <hr>
       </template>
 
-      <template id="tmpl-section-file">
-        <section class="flex column stretch">
+      <template id="tpl-text">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}">
+            <input type="text">
+          </a-bind>
+        </div>
+      </template>
 
-          <div class="flex column card center">
-            <label for="{{inputId}}">
-              {{label}}
-            </label>
-
-            <a-bind
-              push
-              event="change"
-              func="fileInfo">
-              <input id="{{inputId}}" type="file" multiple>
+      <template id="tpl-color">
+        <div class="flex center">
+          <a-bindgroup
+            class="flex stretch"
+            model="{{model}}"
+            prop="{{prop}}">
+            <a-bind>
+              <input type="color">
             </a-bind>
-          </div><!-- /card -->
+            <a-bind pull>
+              <a-bind pull elem-prop="style.background">
+                <output></output>
+              </a-bind>
+            </a-bind>
+          </a-bindgroup>
+        </div>
+      </template>
 
-          <details>
-            <summary id="{{inputId}}-details" class="nofrills">code</summary>
-              <div class="flex center card">
-                <a-code highlight>
-                  <textarea>{{inputCode}}</textarea>
-                </a-code>
-              </div><!-- card -->
+      <template id="tpl-select">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}">
+            <select id="{{selectId}}"></select>
+          </a-bind>
+          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+            <option>{{item}}</option>
+          </a-repeat>
+        </div>
+      </template>
 
-              <div class="flex column center card">
-                <strong>The Model</strong>
-              <a-code highlight="javascript">{{modelCode}}</a-code>
-            </div>
-          </details>
-        </section>
+      <template id="tpl-select2">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}">
+            <select id="{{selectId}}"></select>
+          </a-bind>
+          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+            <option value="{{value}}">{{label}}</option>
+          </a-repeat>
+        </div>
+      </template>
+
+      <template id="tpl-select-multi">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}">
+            <select multiple id="{{selectId}}"></select>
+          </a-bind>
+          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+            <option>{{item}}</option>
+          </a-repeat>
+        </div>
+      </template>
+
+      <template id="tpl-datalist">
+        <div class="flex center">
+          <input type="text" list="{{listId}}">
+          <datalist id="{{listId}}"></datalist>
+          <a-repeat model="{{model}}" prop="{{prop}}" target="#{{listId}}">
+            <option>{{item}}</option>
+          </a-repeat>
+        </div>
+      </template>
+
+      <template id="tpl-checkbox-bool">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}" elem-prop="checked">
+            <input type="checkbox" value={{value}}>
+          </a-bind>
+        </div>
+      </template>
+
+      <template id="tpl-checkbox-value">
+        <div class="flex center">
+          <a-bind model="{{model}}" prop="{{prop}}">
+            <input type="checkbox" value="bar">
+          </a-bind>
+        </div>
+      </template>
+
+      <template id="tpl-radio">
+        <a-bindgroup
+          class="flex space-around"
+          model="{{model}}"
+          prop="{{prop}}">
+          <label class="flex column">
+            {{labelFoo}}
+            <a-bind>
+              <input type="radio" name="obj-radios" value="foo">
+            </a-bind>
+          </label>
+
+          <label class="flex column">
+            {{labelBar}}
+            <a-bind>
+              <input type="radio" name="obj-radios" value="bar">
+            </a-bind>
+          </label>
+        </a-bindgroup>
+      </template>
+
+      <template id="tpl-buttonA">
+        <a-bindgroup
+          class="flex column"
+          model="{{model}}"
+          prop="{{prop}}">
+
+          <a-bind event="click">
+            <a-bind pull elem-prop="textContent">
+              <button></button>
+            </a-bind>
+          </a-bind>
+        </a-bindgroup>
+      </template>
+
+      <template id="tpl-buttonB">
+        <a-bindgroup
+          class="flex column"
+          model="{{model}}"
+          prop="{{prop}}">
+
+          <a-bind
+            push
+            event="click">
+
+            <button value="bar">
+              Click Me!
+            </button>
+          </a-bind>
+        </a-bindgroup>
+      </template>
+
+      <template id="tpl-buttonAlert">
+        <a-bindgroup
+          class="flex column"
+          model="{{model}}"
+          prop="{{prop}}">
+
+          <a-bind
+            event="click"
+            func="notify">
+
+            <button>
+              Click Me!
+            </button>
+          </a-bind>
+        </a-bindgroup>
+      </template>
+
+      <template id="tpl-range">
+        <div class="flex center">
+          <a-bind model={{model}} prop="{{prop}}">
+            <input type="range" min="0" max="100">
+          </a-bind>
+        </div>
+      </template>
+
+      <template id="tpl-progress">
+        <div  class="flex center">
+          <a-bind pull model={{model}} prop="{{prop}}">
+            <progress min="0" max="100"></progress>
+          </a-bind>
+        </div>
+      </template>
+
+      <template id="tpl-editable">
+        <a-bind
+          model={{model}}
+          prop="{{prop}}"
+          elem-prop="innerHTML">
+
+          <div contenteditable>
+        </a-bind>
       </template>
     </a-repeat>
   </a-bindgroup>
-</details>
-
-<details name="o-examples">
-<summary class="nofrills">Content Editable</summary>
-  <a-bindgroup model="mod:testObject">
-    <div class="flex stretch">
-      <a-bind
-        pull
-        class="flex1 card"
-        prop="editable">
-
-        <output></output>
-      </a-bind>
-
-      <a-bind
-        once
-        prop="editable"
-        elem-prop="innerHTML"
-        class="flex1 card"
-        throttle="300">
-
-        <div contenteditable></div>
-      </a-bind>
-    </div>
-  </a-bindgroup>
-
-  <div class="flex stretch">
-    <a-code highlight class="flex1 card">
-      <textarea>
-        <a-bind
-          pull
-          model="mod:testObject"
-          prop="editable">
-
-          <output></output>
-        </a-bind>
-      </textarea>
-    </a-code>
-
-    <a-code highlight class="flex1 card">
-      <textarea>
-        <a-bind
-          once
-          model="mod:testObject"
-          prop="editable"
-          elem-prop="innerHTML"
-          throttle="300">
-
-          <div contenteditable></div>
-        </a-bind>
-      </textarea>
-    </a-code>
-  </div>
-
-  <div class="flex column card">
-    <strong>The Model</strong>
-
-    <a-code highlight="javascript">
-      const testObject = {
-        editable: "<p>Eiusmod magna eiusmod anim</p>",
-      }
-    </a-code>
-  </div>
-</details>
-
-<details name="o-examples">
-<summary class="nofrills">Form Submission</summary>
-  <a-bindgroup
-    model="mod:testObject">
-
-    <a-bind
-      event="submit"
-      func="submitForm">
-
-      <form onsubmit="return false">
-        <div class="flex column">
-          <div class="flex column gap0">
-            <label for="o-form-name">Name</label>
-
-            <a-bind
-              prop="name">
-
-              <input
-                id="o-form-name"
-                type="text"
-                name="name">
-            </a-bind>
-          </div>
-
-          <div class="flex column gap0">
-            <label for="o-form-email">Email</label>
-
-            <a-bind
-              prop="email">
-
-              <input
-                id="o-form-email"
-                type="email"
-                name="email">
-            </a-bind>
-          </div>
-
-          <div class="flex center">
-            <input type="submit">
-            <input type="reset">
-          </div>
-        </div>
-      </form>
-    </a-bind>
-  </a-bindgroup>
-
-  <hr>
-
-  <div class="flex column card">
-    <strong>code</strong>
-
-    <a-code highlight>
-      <textarea>
-        <a-bindgroup
-          model="mod:testObject">
-
-          <a-bind
-            event="submit"
-            func="submitForm">
-
-            <form
-              onsubmit="return false">
-
-              <a-bind
-                prop="name">
-
-                <input
-                  type="text"
-                  name="name">
-              </a-bind>
-
-              <a-bind
-                prop="email">
-
-                <input
-                  type="email"
-                  name="email">
-              </a-bind>
-
-              <input type="submit">
-              <input type="reset">
-            </form>
-          </a-bind>
-        </a-bindgroup>
-      </textarea>
-    </a-code>
-  </div>
 </details>

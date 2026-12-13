@@ -1,29 +1,3 @@
-<style>
-  #themer-theme {
-    --themer-accentcolor: #00ff00;
-    --themer-accenttext: #1f0040;
-    --themer-rounded: 4;
-
-    /* Multiply by 1px to convert raw number to pixels */
-    --themer-radius: calc(var(--themer-rounded) * 1px);
-
-    border: 1px solid var(--themer-accentcolor);
-    border-radius: var(--themer-radius);
-    padding: var(--themer-radius);
-  }
-
-  #themer-theme button {
-  	border: 1px solid var(--themer-accentcolor);
-  	border-radius: var(--themer-radius);
-  	padding: var(--themer-radius);
-  }
-
-  #themer-theme button.primary {
-  	background: var(--themer-accentcolor);
-  	color: var(--themer-accenttext);
-  }
-</style>
-
 <p>In these examples, there is no external model. The models are vanilla HTML elements. This is pure DOM-to-DOM binding.</p>
 
 <details>
@@ -562,294 +536,261 @@
 
 <h2>Binding CSS Variables</h2>
 
+<style>
+  #themer-theme {
+    --themer-accentcolor: #00ff00;
+    --themer-accenttext: #1f0040;
+    --themer-rounded: 4;
+    --themer-radius: calc(var(--themer-rounded) * 1px);
+  }
+
+  #themer-theme,
+  #themer-theme button {
+    border: 1px solid var(--themer-accentcolor);
+    border-radius: var(--themer-radius);
+    padding: var(--themer-radius);
+  }
+
+  #themer-theme button.primary {
+    background: var(--themer-accentcolor);
+    color: var(--themer-accenttext);
+  }
+</style>
+
 <div class="card">
-	<div class="flex stretch space-around">
+  <div class="flex stretch space-around">
+    <a-bindgroup
+      class="flex column"
+      model="dom:#themer-theme"
+      prop="--themer-accentcolor">
 
-		<a-bindgroup
-			class="flex column"
-			model="dom:#themer-theme">
+      <label for="themer-accent-color"> Accent Color </label>
 
-			<label for="themer-accent-color">
-				Accent Color
-			</label>
+      <a-bind>
+        <input id="themer-accent-color" type="color">
+      </a-bind>
 
-			<a-bind
-				once
-				prop="--themer-accentcolor">
+      <a-bind pull>
+        <a-bind pull elem-prop="style.backgroundColor">
+          <a-bind pull prop="--themer-accenttext" elem-prop="style.color">
+            <output></output>
+          </a-bind>
+        </a-bind>
+      </a-bind>
+    </a-bindgroup>
 
-				<input
-					id="themer-accent-color"
-					type="color">
-			</a-bind>
+    <a-bindgroup
+      class="flex column"
+      model="dom:#themer-theme"
+      prop="--themer-accenttext">
 
-			<a-bind
-				pull
-				prop="--themer-accentcolor">
+      <label for="themer-accent-text"> Accent Text </label>
 
-				<a-bind
-					pull
-					elem-prop="style.background-color"
-					prop="--themer-accentcolor">
+      <a-bind>
+        <input id="themer-accent-text" type="color">
+      </a-bind>
 
-					<a-bind
-						pull
-						prop="--themer-accenttext"
-						elem-prop="style.color">
+      <a-bind pull>
+        <a-bind pull elem-prop="style.backgroundColor">
+          <a-bind pull prop="--themer-accentcolor" elem-prop="style.color">
+            <output></output>
+          </a-bind>
+        </a-bind>
+      </a-bind>
+    </a-bindgroup>
 
-						<output></output>
-					</a-bind>
-				</a-bind>
-			</a-bind>
-		</a-bindgroup>
+    <a-bindgroup
+      class="flex column"
+      model="dom:#themer-theme"
+      prop="--themer-rounded">
 
-		<a-bindgroup
-			class="flex column"
-			model="dom:#themer-theme"
-			prop="--themer-accenttext">
+      <label for="themer-radius"> Padding / Border Radius </label>
 
-			<label for="themer-accent-text">
-				Accent Text
-			</label>
+      <a-bind>
+        <input id="themer-radius" type="range" min="0" max="50">
+      </a-bind>
 
-			<a-bind once>
-				<input
-					id="themer-accent-text"
-					type="color">
-			</a-bind>
+      <a-bind pull class="flex">
+        <output class="flex center"></output>px
+      </a-bind>
+    </a-bindgroup>
+  </div>
 
-			<a-bind pull>
+  <hr>
 
-				<a-bind
-					elem-prop="style.backgroundColor">
-
-					<a-bind
-						pull
-						prop="--themer-accentcolor"
-						elem-prop="style.color">
-
-						<output>
-						</output>
-					</a-bind>
-				</a-bind>
-			</a-bind>
-		</a-bindgroup>
-
-		<a-bindgroup
-			class="flex column"
-			model="dom:#themer-theme"
-			prop="--themer-rounded">
-
-			<label for="themer-radius">
-				Padding / Border Radius
-			</label>
-
-			<a-bind once>
-				<input
-					id="themer-radius"
-					type="range"
-					max="50">
-			</a-bind>
-
-			<a-bind pull class="flex">
-				<output class="flex center">
-				</output>px
-			</a-bind>
-		</a-bindgroup>
-	</div>
-
-	<hr>
-
-  <a-bind
-  	model="dom:#themer-accent-color"
-  	prop="value"
-  	elem-prop="--accent-color">
-
-  	<a-bind
-  		model="dom:#themer-accent-text"
-  		prop="value"
-  		elem-prop="--accent-text">
-
-  		<a-bind
-  			model="dom:#themer-radius"
-  			prop="value"
-  			elem-prop="--rounded">
-
-				<section id="themer-theme">
-					<p>Lorem ipsum ...</p>
-					<button class="primary">Primary Button</button>
-					<button>Normal Button</button>
-				</section>
-
-			</a-bind>
-		</a-bind>
-	</a-bind>
+  <section id="themer-theme">
+    <p>Lorem ipsum ...</p>
+    <button class="primary">Primary Button</button>
+    <button>Normal Button</button>
+  </section>
 
 	<hr>
 
 	<details>
 		<summary class="nofrills">Code</summary>
 
-		<a-code highlight>
+		<a-code highlight indent="0.5">
 			<textarea>
 				<!-- Ensure the style block or stylesheet is loaded
 				and parsed BEFORE the a-bind elements are parsed -->
 
 				<style>
-					#themer-theme {
-						--themer-accentcolor: #00ff00;
-						--themer-accenttext: #1f0040;
-						/* Since themer-rounded is bound to the value
-						of a range input, its value must be a raw number */
-						--themer-rounded: 4;
+				  #themer-theme {
+				    /*
+				     * 1. Define CSS custom properties on the target element.
+				     *    - Use 6-digit hex colors (#rrggbb) so <input type="color"> can
+				     *      initialize directly from getComputedStyle().
+				     *    - Store numeric values unitless (--themer-rounded) so <input type="range">
+				     *      can bind to them cleanly, then convert to CSS units with calc().
+				     */
+				    --themer-accentcolor: #00ff00;
+				    --themer-accenttext: #1f0040;
+				    --themer-rounded: 4;
 
-						/* Multiply by 1px to convert the raw number to pixels */
-						--themer-radius: calc(var(--themer-rounded) * 1px);
+				    /* Derived variable: automatically recalculates whenever --themer-rounded changes */
+				    --themer-radius: calc(var(--themer-rounded) * 1px);
+				  }
 
-						border: 1px solid var(--themer-accentcolor);
-						border-radius: var(--themer-radius);
-						padding: var(--themer-radius);
-					}
+				  /* Apply the CSS variables to the themed container and its buttons */
+				  #themer-theme,
+				  #themer-theme button {
+				    border: 1px solid var(--themer-accentcolor);
+				    border-radius: var(--themer-radius);
+				    padding: var(--themer-radius);
+				  }
 
-					#themer-theme button {
-						border: 1px solid var(--themer-accentcolor);
-						border-radius: var(--themer-radius);
-						padding: var(--themer-radius);
-					}
-
-					#themer-theme button.primary {
-						background: var(--themer-accentcolor);
-						color: var(--themer-accenttext);
-					}
+				  #themer-theme button.primary {
+				    background: var(--themer-accentcolor);
+				    color: var(--themer-accenttext);
+				  }
 				</style>
 
-				<a-bindgroup
-					model="dom:#themer-theme">
+				<div class="card">
+				  <div class="flex stretch space-around">
 
-					<a-bind
-						once
-						prop="--themer-accentcolor">
+				    <!--
+				      2. Use <a-bindgroup> to share a model and default property across child bindings.
+				         - model="dom:#themer-theme" tells a-bind to use the DOM element #themer-theme
+				           as the data model (works even if #themer-theme appears later in the HTML).
+				         - prop="--themer-accentcolor" tells a-bind to read/write that CSS variable
+				           (any prop starting with "--" uses getComputedStyle / style.setProperty).
+				    -->
+				    <a-bindgroup
+				      class="flex column"
+				      model="dom:#themer-theme"
+				      prop="--themer-accentcolor">
 
-						<input
-							id="themer-accent-color"
-							type="color">
-					</a-bind>
+				      <label for="themer-accent-color">
+				        Accent Color
+				      </label>
 
-					<!-- This binds the output element's value
-					 to the model's css variable "--themer-accentcolor" -->
-					<a-bind
-						pull
-						prop="--themer-accentcolor">
+				      <!--
+				        3. Two-way input binding:
+				           - Inherits "model" and "prop" from <a-bindgroup>.
+				           - Defaults to elem-prop="value" and event="input".
+				           - Initializes the input from CSS, updates #themer-theme on input,
+				             and notifies all other bindings observing the same element + prop.
+				      -->
+				      <a-bind>
+				        <input
+				          id="themer-accent-color"
+				          type="color">
+				      </a-bind>
 
-						<!-- This binds the output element's background color
-						to the model's css variable "--themer-accentcolor" -->
-						<a-bind
-							pull
-							elem-prop="style.background-color"
-							prop="--themer-accentcolor">
+				      <!--
+				        4. Nest <a-bind> tags to bind multiple properties/styles on one element.
+				           - Add "pull" for read-only targets (one-way: Model -> View).
+				           - Outer <a-bind>: inherits prop="--themer-accentcolor" -> sets output.value.
+				           - Middle <a-bind>: inherits prop="--themer-accentcolor" -> sets output.style.backgroundColor.
+				           - Inner <a-bind>: overrides prop="--themer-accenttext" -> sets output.style.color.
+				      -->
+				      <a-bind pull>
+				        <a-bind
+				          pull
+				          elem-prop="style.backgroundColor">
 
-							<!-- This binds the output element's text color
-							to the model's css variable "--themer-accenttext" -->
-							<a-bind
-								pull
-								prop="--themer-accenttext"
-								elem-prop="style.color">
+				          <a-bind
+				            pull
+				            prop="--themer-accenttext"
+				            elem-prop="style.color">
 
-								<output></output>
-							</a-bind>
-						</a-bind>
-					</a-bind>
-				</a-bindgroup>
+				            <output></output>
+				          </a-bind>
+				        </a-bind>
+				      </a-bind>
+				    </a-bindgroup>
 
-				<!-- In addition to setting "model" on a-bindgroup,
-				you can also set "prop". Setting prop, like setting model,
-				causes a-bindgroup to assign prop to all child a-bind elements.
-				Individual a-bind elements can override
-				this by setting their own 'prop' attribute. -->
+				    <!-- Second control group: binds --themer-accenttext and cross-references --themer-accentcolor -->
+				    <a-bindgroup
+				      class="flex column"
+				      model="dom:#themer-theme"
+				      prop="--themer-accenttext">
 
-				<a-bindgroup
-					model="dom:#themer-theme"
-					prop="--themer-accenttext">
+				      <label for="themer-accent-text">
+				        Accent Text
+				      </label>
 
-					<a-bind once>
-						<input
-							id="themer-accent-text"
-							type="color">
-					</a-bind>
+				      <a-bind>
+				        <input
+				          id="themer-accent-text"
+				          type="color">
+				      </a-bind>
 
-					<!-- This binds the output's value to the model's
-					css property "--themer-accenttext". 'prop' is
-					inherited from a-bindgroup. -->
+				      <a-bind pull>
+				        <a-bind
+				          pull
+				          elem-prop="style.backgroundColor">
 
-					<a-bind pull>
+				          <!-- Overrides the group's prop to keep the swatch text legible -->
+				          <a-bind
+				            pull
+				            prop="--themer-accentcolor"
+				            elem-prop="style.color">
 
-						<!-- binding to 'style.'
-						can use either kebab-case
-						or camelCase css property names -->
-						<a-bind
-							elem-prop="style.backgroundColor">
+				            <output></output>
+				          </a-bind>
+				        </a-bind>
+				      </a-bind>
+				    </a-bindgroup>
 
-							<!-- This binds the output's text color
-							to the model's css variable "--themer-accentcolor" -->
-							<a-bind
-								pull
-								prop="--themer-accentcolor"
-								elem-prop="style.color">
+				    <!-- Third control group: binds a unitless number to --themer-rounded -->
+				    <a-bindgroup
+				      class="flex column"
+				      model="dom:#themer-theme"
+				      prop="--themer-rounded">
 
-								<output>
-								</output>
-							</a-bind>
-						</a-bind>
-					</a-bind>
-				</a-bindgroup>
+				      <label for="themer-radius">
+				        Padding / Border Radius
+				      </label>
 
-				<a-bindgroup
-					model="dom:#themer-theme"
-					prop="--themer-rounded">
+				      <a-bind>
+				        <input
+				          id="themer-radius"
+				          type="range"
+				          min="0"
+				          max="50">
+				      </a-bind>
 
-					<a-bind once>
-						<input
-							id="themer-radius"
-							type="range"
-							max="50">
-					</a-bind>
+				      <!-- Displays the raw number from --themer-rounded with a static "px" label -->
+				      <a-bind pull class="flex">
+				        <output class="flex center"></output>px
+				      </a-bind>
+				    </a-bindgroup>
+				  </div>
 
-					<a-bind pull>
-						<output></output>px
-					</a-bind>
-				</a-bindgroup>
-			</div>
+				  <hr>
 
-			<hr>
-
-			<!-- Wrap the section in three a-binds.
-		    Each one maps the value of a specific input (model)
-		    to a specific CSS variable
-		    on the #themer-theme element (bound element). -->
-
-		  <a-bind
-		  	model="dom:#themer-accent-color"
-		  	prop="value"
-		  	elem-prop="--accent-color">
-
-		  	<a-bind
-		  		model="dom:#themer-accent-text"
-		  		prop="value"
-		  		elem-prop="--accent-text">
-
-		  		<a-bind
-		  			model="dom:#themer-radius"
-		  			prop="value"
-		  			elem-prop="--rounded">
-
-						<section id="themer-theme">
-							<p>Lorem ipsum ...</p>
-							<button class="primary">Primary Button</button>
-							<button>Normal Button</button>
-						</section>
-
-					</a-bind>
-				</a-bind>
-			</a-bind>
+				  <!--
+				    5. The themed target element itself needs no <a-bind> wrapper:
+				       the inputs update its inline CSS variables directly, and CSS
+				       inheritance + calc() automatically restyle it and its children.
+				  -->
+				  <section id="themer-theme">
+				    <p>Lorem ipsum ...</p>
+				    <button class="primary">Primary Button</button>
+				    <button>Normal Button</button>
+				  </section>
+				</div>
 			</textarea>
 		</a-code>
 	</details>

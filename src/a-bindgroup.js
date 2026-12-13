@@ -7,7 +7,7 @@
  *
  * @author Holmes Bryant <https://github.com/HolmesBryant>
  * @license GPL-3.0
- * @version 1.0
+ * @version 1.1
  */
 
 import { loader } from './Loader.js';
@@ -27,48 +27,6 @@ export default class ABindgroup extends HTMLElement {
 
   constructor() { super() }
 
-  // --- Getters / Setters ---
-
-  /**
-   * Gets the resolved model instance.
-   * Sets the model:
-   * - If string: updates the 'model' attribute.
-   * - If object: sets the internal instance and triggers initialization.
-   * @type {object|string}
-   */
-  get model() { return this.#modelInstance }
-  set model(value) {
-    if (typeof value === 'string') {
-      this.setAttribute('model', value);
-    } else {
-      this.#modelInstance = value;
-      if (this.#isConnected) this.#init();
-    }
-  }
-
-  /**
-   * Gets or sets the 'attr' attribute.
-   * Represents a shared attribute name to bind to on the model (if the model is an Element).
-   * @type {string}
-   */
-  get modelAttr() { return this.#modelAttr }
-  set modelAttr(value) { this.setAttribute('attr', value) }
-
-  /**
-   * Gets or sets the model key (identifier).
-   * @type {string}
-   */
-  get modelKey() { return this.#modelKey }
-  set modelKey(value) { this.#modelKey = value }
-
-  /**
-   * Gets or sets the 'prop' attribute.
-   * Represents a shared prop name to bind to on the model.
-   * @type {string}
-   */
-  get prop() { return this.#prop }
-  set prop(value) { this.setAttribute('prop', value) }
-
   // -- Lifecycle --
 
   /**
@@ -84,6 +42,7 @@ export default class ABindgroup extends HTMLElement {
     switch (attr) {
       case 'model':
         this.#modelKey = newval;
+        this.#modelInstance = null;
         if (this.#isConnected) this.#init();
         break;
       case 'attr':
@@ -106,6 +65,12 @@ export default class ABindgroup extends HTMLElement {
    */
   async connectedCallback() {
     this.#isConnected = true;
+      if (Object.hasOwn(this, 'model')) {
+      const value = this.model;
+      delete this.model;
+      this.model = value;
+    }
+
     // if a-bindgroup was inserted into DOM programatically without first appending children
     if (!this.firstElementChild) {
       if (this.#debug) console.warn('a-bindgroup: waiting for children');
@@ -129,7 +94,7 @@ export default class ABindgroup extends HTMLElement {
       });
 
       this.#childObserver.observe(this, { childList: true });
-    } else if (this.#modelKey) {
+    } else if (this.#modelKey || this.#modelInstance) {
       this.#init();
     }
   }
@@ -139,6 +104,9 @@ export default class ABindgroup extends HTMLElement {
    * Clears the registry of child elements.
    */
   disconnectedCallback() {
+    this.#isConnected = false;
+    this.#childObserver?.disconnect();
+    this.#childObserver = null;
     this.#children.clear();
   }
 
@@ -240,7 +208,7 @@ export default class ABindgroup extends HTMLElement {
     }
 
     try {
-      const instance = await loader.load(this.#modelKey);
+      const instance = await loader.load(this.#modelKey, this);
       if (!instance) {
         throw new Error(`Could not resolve model: ${this.#modelKey}`);
       }
@@ -262,6 +230,48 @@ export default class ABindgroup extends HTMLElement {
       this.#applyDefaultsToChild(child);
     }
   }
+
+  // --- Getters / Setters ---
+
+  /**
+   * Gets the resolved model instance.
+   * Sets the model:
+   * - If string: updates the 'model' attribute.
+   * - If object: sets the internal instance and triggers initialization.
+   * @type {object|string}
+   */
+  get model() { return this.#modelInstance }
+  set model(value) {
+    if (typeof value === 'string') {
+      this.setAttribute('model', value);
+    } else {
+      this.#modelInstance = value;
+      if (this.#isConnected) this.#init();
+    }
+  }
+
+  /**
+   * Gets or sets the 'attr' attribute.
+   * Represents a shared attribute name to bind to on the model (if the model is an Element).
+   * @type {string}
+   */
+  get modelAttr() { return this.#modelAttr }
+  set modelAttr(value) { this.setAttribute('attr', value) }
+
+  /**
+   * Gets or sets the model key (identifier).
+   * @type {string}
+   */
+  get modelKey() { return this.#modelKey }
+  set modelKey(value) { this.#modelKey = value }
+
+  /**
+   * Gets or sets the 'prop' attribute.
+   * Represents a shared prop name to bind to on the model.
+   * @type {string}
+   */
+  get prop() { return this.#prop }
+  set prop(value) { this.setAttribute('prop', value) }
 }
 
 if (!customElements.get('a-bindgroup')) customElements.define('a-bindgroup', ABindgroup);

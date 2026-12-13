@@ -1,9 +1,9 @@
 /**
  * @file a-bind.js
- * Data-binding for Custom Elements and ESM Modules.
+ * Declarative data-binding and templating for Custom Elements and ESM Modules.
  * @author Holmes Bryant <Holmes Bryant <https://github.com/HolmesBryant>
  * @license GPL-3.0
- * @version 3.5
+ * @version 3.8
  */
 
 import { scheduler } from './Schedule.js';
@@ -40,21 +40,24 @@ export default class ABind extends HTMLElement {
   #abortController;
   #bound;
   #busKey;
-  #updateSubscribers;
-  #observer;
-  #group;
-  #inputTimer;
-  #initIdx = 0;
-  #isConnected = false;
-  #model;
-  #updateManager = scheduler;
-
   #currentValue;
+  #group;
+  #initIdx = 0;
+  #inputTimer;
+  #isConnected = false;
+  #isUpdatingBound = false;
+  #isUpdatingModel = false;
+  #model;
+  #observer;
+  #updateManager = scheduler;
+  #updateSubscribers;
+
+  // -- Static --
 
   /**
-   * List o
+   * List of observed attributes.
    * @static
-   * @returns {string[]} ['debug', 'elem-prop', 'event', 'func', 'model', 'attr', 'once', 'prop', 'pull', 'push', 'throttle']
+   * @returns {string[]} ['model', 'prop', 'attr', 'elem-prop', 'event', 'func', 'once', 'pull', 'push', 'target', 'throttle']
    */
   static observedAttributes = [
     'model',
@@ -70,14 +73,26 @@ export default class ABind extends HTMLElement {
     'throttle'
   ];
 
+  /**
+   * Static helper to announce an update to the global event bus.
+   * Useful for manually triggering updates from outside the element.
+   *
+   * @param {object|string} model - The model object or identifier.
+   * @param {string} property - The property name on the model.
+   * @param {any} value - The new value.
+   */
+  static update(model, property, value) {
+    const key = Bus.getKey(model, property);
+    crosstownBus.announce(key, value);
+  }
 
-  constructor() {super(); }
+  constructor() { super(); }
 
   // --- Lifecycle ---
 
   /**
    * Called when an observed attribute has been added, removed, updated, or replaced.
-   * Parses attributes and re-#initializes binding if needed.
+   * Parses attributes and re-initializes binding if needed.
    * @param {string} attr - The attribute name.
    * @param {string} oldval - The old value.
    * @param {string} newval - The new value.
@@ -130,7 +145,7 @@ export default class ABind extends HTMLElement {
 
   /**
    * Called when the element is connected to the DOM.
-   * Sets up MutationObservers to wait for child elements and #initializes bindings.
+   * Sets up MutationObservers to wait for child elements and initializes bindings.
    */
   connectedCallback() {
     this.#isConnected = true;
@@ -170,26 +185,12 @@ export default class ABind extends HTMLElement {
     this.log?.('disconnectedCallback()', this.#logProps());
   }
 
-  // -- Static --
-
-  /**
-   * Static helper to announce an update to the global event bus.
-   * Useful for manually triggering updates from outside the element.
-   *
-   * @param {object|string} model - The model object or identifier.
-   * @param {string} property - The property name on the model.
-   * @param {any} value - The new value.
-   */
-  static update(model, property, value) {
-    const key = Bus.getKey(model, property);
-    crosstownBus.announce(key, value)
-  }
-
   // -- Public --
 
   /**
    * Main entry point for applying updates to the DOM or Model.
-   * Handles attribute binding, boolean updates, CSS variables, and nested paths.
+   * Handles attribute binding, boolean updates, CSS variables, nested paths,
+   * and W3C-equivalent formatting across all bound HTML elements.
    *
    * @param {HTMLElement} target - The element to update.
    * @param {string} name - The property, attribute, or CSS variable name.
@@ -199,94 +200,150 @@ export default class ABind extends HTMLElement {
   applyUpdate(target, name, value) {
     if (!this.#isConnected || !target || typeof name !== 'string') return;
 
-    // Check if the target is the focused element within its own scope (Document or ShadowRoot).
-    // This prevents loopback updates from resetting the caret while typing.
-    if (target.getRootNode) {
-      const root = target.getRootNode();
-      if (root.activeElement === target && target.isContentEditable) {
+    const isBoundTarget = (target === this.#bound);
+    if (isBoundTarget) this.#isUpdatingBound = true;
+
+    try {
+      // Check if the target is the focused element within its own scope (Document or ShadowRoot).
+      // This prevents loopback updates from resetting the caret while typing.
+      if (target.getRootNode) {
+        const root = target.getRootNode();
+        if (root.activeElement === target && target.isContentEditable) {
+          return;
+        }
+      }
+
+      // Bind to attribute of bound element ($attr)
+      if (name.startsWith('$')) {
+        const attrName = name.slice(1);
+
+        // Handle removal for null/undefined/false
+        if (value === null || value === undefined || value === false) {
+          target.removeAttribute(attrName);
+        } else {
+          // Handle boolean attributes (true becomes empty string: disabled="")
+          const attrValue = (value === true) ? '' : String(this.#serializeValue(value));
+          target.setAttribute(attrName, attrValue);
+        }
+
+        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
         return;
       }
-    }
 
-
-    // Bind to attribute of bound element
-    if (name.startsWith('$')) {
-      const attrName = name.slice(1);
-
-      // Handle removal for null/undefined/false
-      if (value === null || value === undefined || value === false) {
-        target.removeAttribute(attrName);
-      } else {
-        // Handle boolean attributes (true becomes empty string: disabled="")
-        const attrValue = (value === true) ? '' : String(value);
-        target.setAttribute(attrName, attrValue);
-      }
-
-      this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
-      return;
-    }
-
-    // Boolean update logic
-    if (target instanceof HTMLElement && (target.type === 'checkbox' || target.type === 'radio')) {
-      if (name === 'checked' || name === this.#elemProp) {
-        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
-        return this.#handleBooleanUpdate(target, value);
-      }
-    }
-
-    // CSS variables
-    if (name.startsWith('--') && target.style) {
-      this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
-      return target.style.setProperty(name, value);
-    }
-
-    // Nested paths
-    if (name.includes('.')) {
-      this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
-      return this.#handleNestedUpdate(target, name, value);
-    }
-
-    // Prevent "selectedOptions" from triggering list replacement.
-    // Redirect it to "value" to handle multi-selection updates correctly.
-    if (target instanceof HTMLSelectElement && name === 'selectedOptions') {
-      name = 'value';
-    }
-
-    if (target instanceof HTMLSelectElement && target.multiple && name === 'value') {
-      if (value === null || value === undefined) value = [];
-      const values = Array.isArray(value) ? value : [String(value)];
-      for (const option of target.options) {
-        const optVal = option.value || option.text;
-        option.selected = values.includes(optVal);
-      }
-      this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
-      return;
-    }
-
-    // Standard property/attribute
-    const parsedValue = this.#parsedValue(value, target);
-
-    if (name in target) {
-      try {
-        target[name] = parsedValue;
-        // browser prevented setting value because invalid value.
-        // try converting value to float.
-        if ((target.type === 'number' || target.type === 'range') && !target[name]) {
-          const val = parseFloat(parsedValue.replace(/[^.\d]/g, ''));
-          target[name] = val;
+      // Boolean update logic (checkboxes & radios)
+      if (target instanceof HTMLElement && (target.type === 'checkbox' || target.type === 'radio')) {
+        if (name === 'checked' || name === this.#elemProp) {
+          this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+          return this.#handleBooleanUpdate(target, value);
         }
-      } catch (error) {
-        target.setAttribute(name, value);
       }
-    } else {
-      if (value === null || value === undefined) {
-        target.removeAttribute(name);
-      } else {
-        target.setAttribute(name, value);
-      }
-    }
 
-    this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+      // CSS variables
+      if (name.startsWith('--') && target.style) {
+        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+        return target.style.setProperty(name, value);
+      }
+
+      // Nested paths
+      if (name.includes('.')) {
+        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+        return this.#handleNestedUpdate(target, name, value);
+      }
+
+      // Prevent "selectedOptions" from triggering list replacement.
+      // Redirect it to "value" to handle multi-selection updates correctly.
+      if (target instanceof HTMLSelectElement && name === 'selectedOptions') {
+        name = 'value';
+      }
+
+      // Multi-select <select multiple>
+      if (target instanceof HTMLSelectElement && target.multiple && name === 'value') {
+        if (value === null || value === undefined) value = [];
+        const values = Array.isArray(value) ? value : [value];
+
+        for (const option of target.options) {
+          const optVal = option.hasAttribute('value') ? option.value : option.text;
+          option.selected = values.some(v => this.#valuesMatch(v, optVal));
+        }
+
+        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+        return;
+      }
+
+      // Standard property/attribute
+      let parsedValue = this.#parsedValue(value, target);
+
+      // Single <select>
+      if (target instanceof HTMLSelectElement && !target.multiple && name === 'value') {
+        target.value = parsedValue;
+
+        if (target.selectedIndex === -1 && value !== null && value !== undefined) {
+          for (const option of target.options) {
+            const optVal = option.hasAttribute('value') ? option.value : option.text;
+            if (this.#valuesMatch(value, optVal)) {
+              option.selected = true;
+              break;
+            }
+          }
+        }
+
+        this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+        return;
+      }
+
+      if (name in target || !(target instanceof Element)) {
+        try {
+          const isBuiltInElement = target instanceof HTMLElement && !target.localName.includes('-');
+
+          if (isBuiltInElement) {
+            const propType = typeof target[name];
+
+            if (propType === 'boolean') {
+              const boolVal = this.#tryParseBoolean(parsedValue);
+              parsedValue = (boolVal !== undefined) ? boolVal : Boolean(parsedValue);
+            } else if (propType === 'number') {
+              const numVal = this.#tryParseNumber(parsedValue);
+              if (numVal !== undefined) parsedValue = numVal;
+            } else if ((target.type === 'number' || target.type === 'range') && name === 'value') {
+              const numVal = this.#tryParseNumber(parsedValue);
+              if (numVal !== undefined) parsedValue = String(numVal);
+            } else if (propType === 'string') {
+              parsedValue = this.#serializeValue(parsedValue);
+            }
+          }
+
+          target[name] = parsedValue;
+
+          // Fallback for number/range inputs if string contained extra formatting like "$12.34"
+          if (
+            (target.type === 'number' || target.type === 'range') &&
+            name === 'value' &&
+            !target[name] &&
+            parsedValue !== 0 &&
+            parsedValue !== '0'
+          ) {
+            const cleaned = parseFloat(String(parsedValue).replace(/[^.\-\deE+]/g, ''));
+            if (Number.isFinite(cleaned)) target[name] = cleaned;
+          }
+        } catch (error) {
+          if (typeof target.setAttribute === 'function') {
+            target.setAttribute(name, this.#serializeValue(value));
+          } else {
+            console.warn(`a-bind: Failed to set property "${name}"`, error, target);
+          }
+        }
+      } else {
+        if (value === null || value === undefined) {
+          target.removeAttribute(name);
+        } else {
+          target.setAttribute(name, this.#serializeValue(value));
+        }
+      }
+
+      this.log?.('#applyUpdate()', this.#logProps({target, name, value}));
+    } finally {
+      if (isBoundTarget) this.#isUpdatingBound = false;
+    }
   }
 
   // -- Private --
@@ -298,7 +355,7 @@ export default class ABind extends HTMLElement {
    */
   #addListeners() {
     if (!this.#model) {
-      return console.warn('a-bind.addListeners(): No model present, aborting.', this)
+      return console.warn('a-bind.addListeners(): No model present, aborting.', this);
     }
 
     const prop = this.#prop || this.#attr;
@@ -307,6 +364,7 @@ export default class ABind extends HTMLElement {
     if (!this.#pull) {
       this.log?.('#addListeners() : event', this.#logProps({event: this.#event}));
       this.#bound.addEventListener(this.#event, event => {
+        if (this.#isUpdatingBound) return;
         let value = this.#bound[this.#elemProp];
         const isCheckbox = this.#bound instanceof HTMLInputElement && this.#bound.type === 'checkbox';
 
@@ -315,12 +373,14 @@ export default class ABind extends HTMLElement {
           const currentModelVal = this.#getPropertyValue(this.#model, prop);
 
           if (Array.isArray(currentModelVal)) {
-            const boxValue = this.#bound.value;
+            const boxValue = this.#tryParseJson(this.#bound.value) ?? this.#bound.value;
             const isChecked = this.#bound.checked;
             // Clone array to trigger immutability detection/reactivity
-            value = isChecked ?
-              [...currentModelVal, boxValue] :
-              currentModelVal.filter(item => item !== boxValue);
+            value = isChecked
+              ? (currentModelVal.some(item => this.#valuesMatch(item, boxValue))
+                  ? currentModelVal
+                  : [...currentModelVal, boxValue])
+              : currentModelVal.filter(item => !this.#valuesMatch(item, boxValue));
           } else if (typeof currentModelVal === 'boolean') {
             // If boolean, ignore 'value' attribute and toggle state
             value = this.#bound.checked;
@@ -332,7 +392,10 @@ export default class ABind extends HTMLElement {
 
         // Multi-select
         if (this.#bound instanceof HTMLSelectElement && this.#bound.multiple) {
-          value = Array.from(this.#bound.selectedOptions).map(option => option.value || option.text);
+          value = Array.from(this.#bound.selectedOptions).map(option => {
+            const raw = option.hasAttribute('value') ? option.value : option.text;
+            return this.#tryParseJson(raw) ?? raw;
+          });
         }
 
         this.#updateModel(value, event);
@@ -348,38 +411,51 @@ export default class ABind extends HTMLElement {
       // If model is an html element
       if (this.#model.addEventListener) {
         this.#model.addEventListener(this.#modelEvent, event => {
-          if (event.target === this.#bound || event.composedPath().includes(this.#bound)) {
+          if (this.#isUpdatingModel) return;
+
+          const path = event.composedPath();
+          if (event.target === this.#bound || path.includes(this.#bound)) {
             return;
           }
+
+          // Ignore events that bubbled up from another <a-bind> bound to the same model
+          // (that <a-bind> will update the model and notify siblings via crosstownBus).
+          const modelIdx = path.indexOf(this.#model);
+          for (let i = 0; i < modelIdx; i++) {
+            const node = path[i];
+            if (node?.localName === 'a-bind' && node.model === this.#model) {
+              return;
+            }
+          }
+
           const prop = this.#prop || this.#attr;
           const value = this.#getPropertyValue(this.#model, prop);
           this.applyUpdate(this.#bound, this.#elemProp, value);
         }, { signal: this.#abortController.signal });
 
-        this.log?.('#addListeners()', this.#logProps({elem:this.#model, event: this.#modelEvent}));
+        this.log?.('#addListeners()', this.#logProps({elem: this.#model, event: this.#modelEvent}));
       }
-
     }
   }
 
   /**
-   * attaches a Logger instance for debugging.
+   * Attaches a Logger instance for debugging.
    * @private
    * @returns {Promise<Function>} A logging function wrapper.
    */
   async #attachLogger() {
     const publicProps = [];
     for (const prop of ABind.observedAttributes) {
-      publicProps.push(prop.replace(/-./g, x => x[1].toUpperCase()))
+      publicProps.push(prop.replace(/-./g, x => x[1].toUpperCase()));
     }
     publicProps.push('modelValue');
     publicProps.push('boundValue');
-    // publicProps
+
     try {
       const logger = new Logger(this, publicProps);
       return (label, obj) => {
         logger.log(label, obj);
-      }
+      };
     } catch (error) {
       console.warn('a-bind.attachLogger() Failed', error);
     }
@@ -414,11 +490,9 @@ export default class ABind extends HTMLElement {
   #executeFunction(event) {
     if (!this.#func) return;
     let context;
-
     try {
       const parts = PathResolver.getParts(this.#func);
       const fnName = parts.pop();
-
       if (parts.length > 0) {
         const contextPath = parts.join('.');
         context = this.#getPropertyValue(this.#model, contextPath);
@@ -483,7 +557,7 @@ export default class ABind extends HTMLElement {
   }
 
   /**
-   * safe getter for nested object properties (e.g. user.name).
+   * Safe getter for nested object properties (e.g. user.name).
    *
    * @private
    * @param {object} obj - The source object.
@@ -496,10 +570,9 @@ export default class ABind extends HTMLElement {
     return (value !== undefined) ? value : obj?.getAttribute?.(path);
   }
 
-
   /**
    * Handles logic for Radio and Checkbox 'checked' state updates.
-   * Supports boolean toggles and array mutations (for multi-select).
+   * Supports boolean toggles, array mutations, and W3C-equivalent formatted values.
    *
    * @private
    * @param {HTMLInputElement} target - The checkbox or radio input.
@@ -520,14 +593,18 @@ export default class ABind extends HTMLElement {
       comparisonValue = this.#parsedValue(comparisonValue, target);
     }
 
-    // Support Array.includes for Multi-Select Checkboxes
+    // Support Array matching for Multi-Select Checkboxes
     if (Array.isArray(modelValue) && target.type === 'checkbox') {
-      target.checked = modelValue.includes(comparisonValue);
-    } else if (typeof modelValue === 'boolean' && target.type === 'checkbox') {
-      // Support strict Boolean binding (ignoring value attribute)
+      target.checked = modelValue.some(item => this.#valuesMatch(item, comparisonValue));
+    } else if (
+      typeof modelValue === 'boolean' &&
+      target.type === 'checkbox' &&
+      (!target.hasAttribute('value') || this.#tryParseBoolean(comparisonValue) === undefined)
+    ) {
+      // Support strict Boolean binding when checkbox has no explicit boolean 'value' attribute
       target.checked = modelValue;
     } else {
-      target.checked = (modelValue === comparisonValue);
+      target.checked = this.#valuesMatch(modelValue, comparisonValue);
     }
 
     this.log?.('#handleBooleanUpdate()', this.#logProps({target, value}));
@@ -568,7 +645,7 @@ export default class ABind extends HTMLElement {
   }
 
   /**
-   * Handles updates for nested paths on the DOM element (e.g., style.color).
+   * Handles updates for nested paths on the DOM element (e.g., style.color, dataset.config).
    *
    * @private
    * @param {HTMLElement} target - The target element.
@@ -590,7 +667,7 @@ export default class ABind extends HTMLElement {
       if (current[part] === undefined || current[part] === null) {
         // ONLY fallback to setAttribute if we aren't dealing with styles.
         if (!name.startsWith('style.') && typeof target.setAttribute === 'function') {
-          target.setAttribute(name, value);
+          target.setAttribute(name, this.#serializeValue(value));
         }
         return;
       }
@@ -606,6 +683,8 @@ export default class ABind extends HTMLElement {
         } else {
           current[lastProp] = value;
         }
+      } else if (typeof DOMStringMap !== 'undefined' && current instanceof DOMStringMap) {
+        current[lastProp] = this.#serializeValue(this.#parsedValue(value, target));
       } else {
         current[lastProp] = this.#parsedValue(value, target);
       }
@@ -654,6 +733,26 @@ export default class ABind extends HTMLElement {
     this.#addListeners();
   }
 
+  /**
+   * Deeply compares two parsed JSON structures, ignoring object key order.
+   *
+   * @private
+   * @param {any} a
+   * @param {any} b
+   * @returns {boolean}
+   */
+  #jsonEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+
+    return keysA.every(key => Object.hasOwn(b, key) && this.#jsonEqual(a[key], b[key]));
+  }
+
   #logProps(method_args = {}) {
     return {
       method_args,
@@ -663,12 +762,12 @@ export default class ABind extends HTMLElement {
       initIdx: this.#initIdx,
       isConnected: this.#isConnected,
       model: this.#model,
-    }
+    };
   }
 
   /**
    * Parses and coerces values based on the target element type.
-   * Converts strings 'true'/'false' to booleans for checkboxes/radios.
+   * Converts trimmed, case-insensitive 'true'/'false' to booleans for checkboxes/radios.
    *
    * @private
    * @param {any} value - The raw value.
@@ -676,10 +775,9 @@ export default class ABind extends HTMLElement {
    * @returns {any} The parsed value.
    */
   #parsedValue(value, target) {
-    // Only coerce strings to boolean if the target is a Checkbox or Radio
     if (target instanceof HTMLInputElement && (target.type === 'checkbox' || target.type === 'radio')) {
-      if (value === 'true') value = true;
-      if (value === 'false') value = false;
+      const boolVal = this.#tryParseBoolean(value);
+      if (boolVal !== undefined) value = boolVal;
     }
     if (value === null || value === undefined) value = '';
     this.log?.('#parsedValue()', this.#logProps({value, target}));
@@ -734,7 +832,6 @@ export default class ABind extends HTMLElement {
    * @returns {Promise<boolean>} True if model resolved, false if failed.
    */
   async #resolveModel(idx) {
-
     if (this.#model && !this.#modelKey) {
       this.#modelKey = Object.getPrototypeOf(this.#model).constructor.name;
       this.log?.('#resolveModel()', this.#logProps({idx}));
@@ -744,7 +841,7 @@ export default class ABind extends HTMLElement {
     if (!this.#modelKey) return true; // Deferred to ABindgroup or ARepeat
 
     // If bindings are in a custom element's shadow dom
-    if (this.#modelKey === "this") {
+    if (this.#modelKey === 'this') {
       this.#model = await loader.load(this.getRootNode().host, this);
       this.#modelKey = Object.getPrototypeOf(this.#model).constructor.name;
       this.log?.('#resolveModel()', this.#logProps({idx}));
@@ -779,6 +876,20 @@ export default class ABind extends HTMLElement {
   }
 
   /**
+   * Serializes Objects, Arrays, and Maps to JSON for string-only DOM targets
+   * (attributes, dataset, textContent, native string properties).
+   *
+   * @private
+   * @param {any} value
+   * @returns {any}
+   */
+  #serializeValue(value) {
+    if (value instanceof Map) return JSON.stringify([...value]);
+    if (value !== null && typeof value === 'object') return JSON.stringify(value);
+    return value;
+  }
+
+  /**
    * Checks if initialization should abort due to race conditions or disconnection.
    *
    * @private
@@ -799,7 +910,6 @@ export default class ABind extends HTMLElement {
       this.#getPropertyValue(this.#model, this.#prop) :
       this.#model.getAttribute?.(this.#attr);
 
-    // if () console.log(this.#bound, this.#elemProp, value)
     if (value !== undefined) {
       try {
         this.applyUpdate(this.#bound, this.#elemProp, value);
@@ -842,6 +952,66 @@ export default class ABind extends HTMLElement {
   }
 
   /**
+   * Parses boolean literals ("true"/"false") ignoring surrounding whitespace and case.
+   *
+   * @private
+   * @param {any} value
+   * @returns {boolean|undefined}
+   */
+  #tryParseBoolean(value) {
+    if (typeof value === 'boolean') return value;
+    if (typeof value !== 'string') return undefined;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+    return undefined;
+  }
+
+  /**
+   * Normalizes objects/Maps or parses JSON object/array strings (with any valid
+   * HTML whitespace, newlines, or tabs). Returns undefined otherwise.
+   *
+   * @private
+   * @param {any} value
+   * @returns {object|Array|undefined}
+   */
+  #tryParseJson(value) {
+    if (value !== null && typeof value === 'object') {
+      return value instanceof Map ? [...value] : value;
+    }
+    if (typeof value !== 'string') return undefined;
+
+    const trimmed = value.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return undefined;
+
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Parses W3C-valid floating-point numeric values (e.g., ".5", "0.50", " +2 ", "-1e2")
+   * while preserving zero-padded string identifiers (e.g., "007") as non-numeric.
+   *
+   * @private
+   * @param {any} value
+   * @returns {number|undefined}
+   */
+  #tryParseNumber(value) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value !== 'string') return undefined;
+
+    const trimmed = value.trim();
+    if (!trimmed || /^[+-]?0\d/.test(trimmed)) return undefined;
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return undefined;
+
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? num : undefined;
+  }
+
+  /**
    * Callback for Bus subscriptions.
    * Schedules a DOM update via the UpdateManager.
    *
@@ -849,6 +1019,7 @@ export default class ABind extends HTMLElement {
    * @param {any} value - The new value from the Bus.
    */
   #updateBound(value) {
+    if (this.#isUpdatingModel) return;
     this.log?.('#updateBound()', this.#logProps({value}));
     this.#updateManager.defer(this, value, (val) => {
       this.applyUpdate(this.#bound, this.#elemProp, val);
@@ -866,49 +1037,96 @@ export default class ABind extends HTMLElement {
   #updateModel(value, event) {
     const prop = this.#prop || this.#attr;
 
-    // auto convert text values that look like objects or arrays
-    if (typeof value === 'string' && (value.includes('[') || value.includes('{'))) {
-      try {
-        value = JSON.parse(value);
-      } catch (error) {
-        // pass through
-      }
-    }
-
-    // Use the identity 'value' if present, otherwise stick to boolean 'checked'
+    // Extract radio identity 'value' before JSON parsing
     const isRadio = this.#bound instanceof HTMLInputElement && this.#bound.type === 'radio';
     if (isRadio && this.#elemProp === 'checked' && this.#bound.hasAttribute('value')) {
       value = this.#bound.value;
     }
 
+    // Auto-convert strings that are valid JSON objects or arrays
+    if (typeof value === 'string') {
+      const parsedJson = this.#tryParseJson(value);
+      if (parsedJson !== undefined) value = parsedJson;
+    }
+
     // Use key for Scheduler to ensure batching works
     // For functions, use 'this' to prevent batching different elements calling different functions
     const taskKey = this.#func ? this : `abind-update::${this.#busKey}`;
-    // const taskKey = `abind-update::${this.#busKey}`;
 
     const doUpdate = (newValue) => {
       if (this.#func) return this.#executeFunction(event);
 
       const currentValue = this.#getPropertyValue(this.#model, prop);
-      const hasChanged = this.#parsedValue(newValue, this.#bound) !== this.#parsedValue(currentValue, this.#bound);
+      const parsedNew = this.#parsedValue(newValue, this.#bound);
+      const parsedCurrent = this.#parsedValue(currentValue, this.#bound);
+      const jsonNew = this.#tryParseJson(parsedNew);
+      const jsonCurrent = this.#tryParseJson(parsedCurrent);
+
+      const hasChanged = (jsonNew !== undefined && jsonCurrent !== undefined)
+        ? !this.#jsonEqual(jsonNew, jsonCurrent)
+        : parsedNew !== parsedCurrent;
+
       if (hasChanged && newValue !== undefined) {
-        this.applyUpdate(this.#model, prop, newValue);
-        crosstownBus.announce(this.#busKey, newValue);
+        this.#isUpdatingModel = true;
+        try {
+          this.applyUpdate(this.#model, prop, newValue);
+          const updatedValue = this.#getPropertyValue(this.#model, prop);
+          crosstownBus.announce(this.#busKey, updatedValue !== undefined ? updatedValue : newValue);
+        } finally {
+          this.#isUpdatingModel = false;
+        }
       }
-    }
+    };
 
     if (this.#throttle > 0) {
       if (this.#inputTimer) clearTimeout(this.#inputTimer);
       this.#inputTimer = setTimeout(() => {
         this.#updateManager.defer(taskKey, value, doUpdate);
         this.#inputTimer = null;
-        console.log('throttled', this.#throttle)
-      }, this.#throttle)
+        console.log('throttled', this.#throttle);
+      }, this.#throttle);
     } else {
       this.#updateManager.defer(taskKey, value, doUpdate, this);
     }
 
     this.log?.('#updateModel()', this.#logProps({value, event}));
+  }
+
+  /**
+   * Compares a model value against a DOM option/attribute value using
+   * W3C-equivalent formatting rules (boolean, JSON, numeric, trimmed string).
+   *
+   * @private
+   * @param {any} a
+   * @param {any} b
+   * @param {{ trimStrings?: boolean }} [options]
+   * @returns {boolean}
+   */
+  #valuesMatch(a, b, { trimStrings = true } = {}) {
+    if (a === b) return true;
+    if (a == null || b == null) return false;
+
+    const boolA = this.#tryParseBoolean(a);
+    const boolB = this.#tryParseBoolean(b);
+    if (boolA !== undefined && boolB !== undefined) return boolA === boolB;
+
+    const jsonA = this.#tryParseJson(a);
+    const jsonB = this.#tryParseJson(b);
+    if (jsonA !== undefined && jsonB !== undefined) return this.#jsonEqual(jsonA, jsonB);
+
+    const numA = this.#tryParseNumber(a);
+    const numB = this.#tryParseNumber(b);
+    if (numA !== undefined && numB !== undefined) return numA === numB;
+
+    if (
+      trimStrings &&
+      (typeof a === 'string' || typeof a === 'number') &&
+      (typeof b === 'string' || typeof b === 'number')
+    ) {
+      return String(a).trim() === String(b).trim();
+    }
+
+    return false;
   }
 
   // -- Getters / Setters --
@@ -918,7 +1136,7 @@ export default class ABind extends HTMLElement {
    * @returns {boolean}
    */
   get debug() { return this.hasAttribute('debug') }
-  set debug(value) { this.toggleAttribute('debug', true) }
+  set debug(value) { this.toggleAttribute('debug', true); }
 
   /**
    * Returns the shared Bus instance.
@@ -939,7 +1157,6 @@ export default class ABind extends HTMLElement {
   get property() { return this.#prop || this.#attr }
   get boundValue() { return PathResolver.getValue(this.bound, this.elemProp) }
   get modelValue() { return PathResolver.getValue(this.model, this.property) }
-  // get modelValue() { return [this.model, this.property] }
 
   /**
    * Gets or sets the actual DOM element being bound.
@@ -960,7 +1177,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get modelKey() { return this.#modelKey }
-  set modelKey(value) { this.setAttribute('model', value) }
+  set modelKey(value) { this.setAttribute('model', value); }
 
   /**
    * Gets/Sets the 'elem-prop' attribute.
@@ -968,7 +1185,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get elemProp() { return this.#elemProp }
-  set elemProp(value) { this.setAttribute('elem-prop', value) }
+  set elemProp(value) { this.setAttribute('elem-prop', value); }
 
   /**
    * Gets/Sets the 'event' attribute.
@@ -976,7 +1193,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get event() { return this.#event }
-  set event(value) { this.setAttribute('event', value) }
+  set event(value) { this.setAttribute('event', value); }
 
   /**
    * Gets/Sets the 'func' attribute.
@@ -984,7 +1201,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get func() { return this.#func }
-  set func(value) { this.setAttribute('func', value) }
+  set func(value) { this.setAttribute('func', value); }
 
   /**
    * Gets or sets the Model object.
@@ -1007,7 +1224,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get attr() { return this.#attr }
-  set attr(value) { this.setAttribute('attr', value) }
+  set attr(value) { this.setAttribute('attr', value); }
 
   /**
    * Gets/Sets the 'once' attribute.
@@ -1015,7 +1232,7 @@ export default class ABind extends HTMLElement {
    * @type {boolean}
    */
   get once() { return this.#once }
-  set once(value) { this.toggleAttribute('once', value !== false) }
+  set once(value) { this.toggleAttribute('once', value !== false); }
 
   /**
    * Gets/Sets the 'prop' attribute.
@@ -1023,7 +1240,7 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get prop() { return this.#prop }
-  set prop(value) { this.setAttribute('prop', value) }
+  set prop(value) { this.setAttribute('prop', value); }
 
   /**
    * Gets/Sets the 'pull' attribute.
@@ -1031,7 +1248,7 @@ export default class ABind extends HTMLElement {
    * @type {boolean}
    */
   get pull() { return this.#pull }
-  set pull(value) { this.toggleAttribute('pull', value !== false) }
+  set pull(value) { this.toggleAttribute('pull', value !== false); }
 
   /**
    * Gets/Sets the 'push' attribute.
@@ -1039,7 +1256,7 @@ export default class ABind extends HTMLElement {
    * @type {boolean}
    */
   get push() { return this.#push }
-  set push(value) { this.toggleAttribute('push', value !== false) }
+  set push(value) { this.toggleAttribute('push', value !== false); }
 
   /**
    * Gets/Sets the 'throttle' attribute.
@@ -1047,7 +1264,7 @@ export default class ABind extends HTMLElement {
    * @type {number}
    */
   get throttle() { return this.#throttle }
-  set throttle(value) { this.setAttribute('throttle', parseInt(value) ||0) }
+  set throttle(value) { this.setAttribute('throttle', parseInt(value) || 0); }
 
   /**
    * Gets/Sets the 'target' attribute.
@@ -1055,10 +1272,9 @@ export default class ABind extends HTMLElement {
    * @type {string}
    */
   get target() { return this.#target }
-  set target(value) { this.setAttribute('target', value) }
+  set target(value) { this.setAttribute('target', value); }
 }
 
 globalThis[Symbol.for('abind.update')] = ABind.update;
 
 if (!customElements.get('a-bind')) customElements.define('a-bind', ABind);
-

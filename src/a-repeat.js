@@ -8,7 +8,7 @@
  *
  * @author Holmes Bryant
  * @license GPL-3.0
- * @version 1.5
+ * @version 1.7
  */
 
 import Bus, { crosstownBus } from './Bus.js';
@@ -29,7 +29,7 @@ const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:', 'ftp:']
  */
 export default class ARepeat extends HTMLElement {
   // -- Attributes --
-  #append = false;
+  #appendMode = false;
   #debug;
   #key;
   #model;
@@ -46,7 +46,9 @@ export default class ARepeat extends HTMLElement {
   #isConnected = false;
   #modelLoadId = 0;
   #ownedNodes = [];
+  #renderedScope;
   #scopeLoadId = 0;
+  #scopePending = false;
   #targetElem;
   #templateMap = new Map();
   #unsubscribe;
@@ -87,7 +89,7 @@ export default class ARepeat extends HTMLElement {
     if (oldval === newval) return;
     switch (attr) {
       case 'append':
-        this.#append = this.hasAttribute(attr);
+        this.#appendMode = this.hasAttribute(attr);
         break;
       case 'key':
         this.#key = newval;
@@ -99,7 +101,7 @@ export default class ARepeat extends HTMLElement {
         .then( model => {
           if (this.#modelLoadId !== currentModelId) return;
           if (!this.#isConnected) return;
-          this.#model = model
+          this.#model = model;
           this.#subscribe();
         })
         .catch( error => {
@@ -115,24 +117,39 @@ export default class ARepeat extends HTMLElement {
         break;
 
       case 'scope':
+        if (newval === null) {
+          ++this.#scopeLoadId;
+          this.#scope = undefined;
+          this.#scopePending = false;
+          if (this.#isConnected) this.#subscribe();
+          return;
+        }
+
         if (newval === "this") {
+          ++this.#scopeLoadId;
+          this.#scopePending = false;
           this.#scope = this.getRootNode().host;
           if (this.#isConnected) this.#subscribe();
           return;
         }
 
         const currentScopeId = ++this.#scopeLoadId;
+        this.#scopePending = true;
 
         loader.load(newval)
-        .then( scope => {
-          if (this.#scopeLoadId !== currentScopeId) return;
-          if (!this.#isConnected) return;
-          this.#scope = scope;
-          this.#subscribe();
-        }).catch ( error => {
-          if (this.#scopeLoadId !== currentScopeId) return;
-          console.error(`a-repeat: Failed to load scope: ${newval}`, this, error);
-        });
+          .then(scope => {
+            if (this.#scopeLoadId !== currentScopeId) return;
+            this.#scopePending = false;
+            if (!this.#isConnected) return;
+            this.#scope = scope;
+            this.#subscribe();
+          })
+          .catch(error => {
+            if (this.#scopeLoadId !== currentScopeId) return;
+            this.#scopePending = false;
+            console.error(`a-repeat: Failed to load scope: ${newval}`, this, error);
+            if (this.#isConnected) this.#subscribe();
+          });
         break;
 
       case 'target':
@@ -165,9 +182,8 @@ export default class ARepeat extends HTMLElement {
     this.log?.('connectedCallback()', this.#logProps());
     this.#upgrade('model');
     this.#upgrade('scope');
-    this.#initTemplates();
+    await this.#initTemplates();
 
-    // Resolve Target Element
     if (this.#target) {
       try {
         this.#targetElem = await loader.load(this.#target, this);
@@ -179,8 +195,10 @@ export default class ARepeat extends HTMLElement {
       this.#targetElem = this;
     }
 
-    // Attempt to sync if model/prop are already present
-    if (this.#model && this.#prop) {
+    const group = this.closest('a-bindgroup');
+    if (group) group.register(this);
+
+    if ((this.#model || this.#scope) && this.#prop) {
       this.#subscribe();
     } else if (this.#data.length > 0) {
       this.#render(this.#data);
@@ -193,6 +211,7 @@ export default class ARepeat extends HTMLElement {
    */
   disconnectedCallback() {
     this.#isConnected = false;
+    this.closest('a-bindgroup')?.unregister(this);
     this.#cleanup();
     this.#targetElem = null;
     this.#ownedNodes = [];
@@ -211,7 +230,9 @@ export default class ARepeat extends HTMLElement {
    * @param {any} item - The current data item.
    * @param {number} index - The index of the item in the list.
    */
-  #applyBindings(root, bindings, item, index) {
+  #applyBindings(root, bindings, item, index, namedTemplate = null) {
+    const slotNodes = [];
+
     for (const binding of bindings) {
       const node = this.#getNode(root, binding.path);
       if (!node) continue;
@@ -222,7 +243,6 @@ export default class ARepeat extends HTMLElement {
           break;
         case 'attr':
           const val = this.#resolveBinding(binding.parts, item, index);
-          // Block event handlers
           if (binding.name.startsWith('on')) {
             console.warn(`a-repeat: Blocked interpolation into event handler "${binding.name}"`, this);
             node.removeAttribute(binding.name);
@@ -231,14 +251,27 @@ export default class ARepeat extends HTMLElement {
           }
           break;
         case 'nest-repeat':
-          // Pass context to nested repeats
           if (!node.hasAttribute('model')) node.model = item;
           if (!node.hasAttribute('scope') && this.scope) node.scope = this.#scope;
           break;
         case 'template-content':
-          // Recurse for <template> tags inside the template
           this.#applyBindings(node.content, binding.bindings, item, index);
           break;
+        case 'slot':
+          slotNodes.push(node);
+          break;
+      }
+    }
+
+    if (slotNodes.length > 0 && this.#templateMap.size > 0) {
+      for (const slotNode of slotNodes) {
+        if (namedTemplate) {
+          const innerClone = namedTemplate.content.cloneNode(true);
+          this.#applyBindings(innerClone, namedTemplate.bindings, item, index);
+          slotNode.replaceWith(innerClone);
+        } else {
+          slotNode.replaceWith(...slotNode.childNodes);
+        }
       }
     }
 
@@ -251,8 +284,12 @@ export default class ARepeat extends HTMLElement {
    * @returns {Promise<Function>} A logging function wrapper.
    */
   async #attachLogger() {
+    const publicProps = ARepeat.observedAttributes.map( attr =>
+      attr == 'append' ? 'appendMode' : attr.replace(/-./g, x => x[1].toUpperCase())
+    );
+
     try {
-      const logger = new Logger(this, ARepeat.observedAttributes);
+      const logger = new Logger(this, publicProps);
       return (label, obj) => {
         logger.log(label, obj);
       }
@@ -305,6 +342,11 @@ export default class ARepeat extends HTMLElement {
               bindings.push({ type: 'attr', path: [...path], name: attr.name, parts });
             }
           }
+        }
+
+        // If its a slot, use template as a wrapper
+        if (node.localName === 'slot') {
+          bindings.push({ type: 'slot', path: [...path], name: node.getAttribute('name') });
         }
 
         // Nested Repeats: Stop recursion here.
@@ -465,16 +507,16 @@ export default class ARepeat extends HTMLElement {
         invalidName = 'Default Template';
       }
 
-      // Check Named Templates
-      if (valid) {
-        for (const [id, def] of this.#templateMap) {
-          if (def.content.children.length !== 1) {
-            valid = false;
-            invalidName = `Template "#${id}"`;
-            break;
+      // Check Named Templates (only need a single root if not rendered inside a wrapper slot)
+        if (valid && !this.#defaultTemplate?.hasSlot) {
+          for (const [id, def] of this.#templateMap) {
+            if (def.content.children.length !== 1) {
+              valid = false;
+              invalidName = `Template "#${id}"`;
+              break;
+            }
           }
         }
-      }
 
       // Fallback if invalid
       if (!valid) {
@@ -545,7 +587,8 @@ export default class ARepeat extends HTMLElement {
     if (!(tmpl instanceof HTMLTemplateElement)) return;
     const content = tmpl.content;
     const bindings = this.#compile(content);
-    const def = { content, bindings };
+    const hasSlot = bindings.some(b => b.type === 'slot');
+    const def = { content, bindings, hasSlot };
 
     const template = tmpl.id;
     if (template) {
@@ -586,16 +629,26 @@ export default class ARepeat extends HTMLElement {
 
     const parent = this.#targetElem;
     const oldData = this.#data;
-    this.#data = data;
+    const scopeChanged = this.#scope !== this.#renderedScope;
+    this.#data = [...data];
+    this.#renderedScope = this.#scope;
 
     // Helper: Create DOM content for a single item
     const createNode = (item, index) => {
-      let templateId = item.template;
+      let templateId = item?.template;
       if (typeof templateId === 'string' && templateId.startsWith('#')) {
         templateId = templateId.slice(1);
       }
-      const selectedTemplate = this.#templateMap.get(templateId) || this.#defaultTemplate;
 
+      const namedTemplate = this.#templateMap.get(templateId);
+
+      if (this.#defaultTemplate?.hasSlot) {
+        const clone = this.#defaultTemplate.content.cloneNode(true);
+        this.#applyBindings(clone, this.#defaultTemplate.bindings, item, index, namedTemplate);
+        return clone;
+      }
+
+      const selectedTemplate = namedTemplate || this.#defaultTemplate;
       if (selectedTemplate) {
         const clone = selectedTemplate.content.cloneNode(true);
         this.#applyBindings(clone, selectedTemplate.bindings, item, index);
@@ -605,17 +658,17 @@ export default class ARepeat extends HTMLElement {
       return null;
     };
 
-    // If the template is compatable with key-based rendering
+    // key-based rendering
     if (this.#key) {
       const keyMap = new Map();
       const children = Array.from(parent.children);
-      const offset = this.#append
+      const offset = this.#appendMode
         ? children.filter(c => c.__arepeat_owner !== this).length
         : 0;
 
       // Snapshot existing DOM nodes by Key
       children.forEach(child => {
-        if (child.__arepeat_key !== undefined && (!this.#append || child.__arepeat_owner === this)) {
+        if (child.__arepeat_key !== undefined && (!this.#appendMode || child.__arepeat_owner === this)) {
           keyMap.set(child.__arepeat_key, child);
         }
       });
@@ -643,12 +696,15 @@ export default class ARepeat extends HTMLElement {
             parent.insertBefore(node, parent.children[offset + index] || null);
           }
 
-          if (node.model !== item) {
+          if (node.model !== item || scopeChanged) {
             node.model = item;
             const boundChildren = node.querySelectorAll('a-bind, a-repeat');
             for (const child of boundChildren) {
               if (!child.closest('a-repeat') || child.closest('a-repeat') === this) {
-                child.model = item;
+                if (node.model !== item) child.model = item;
+                if (scopeChanged && child.localName === 'a-repeat' && !child.hasAttribute('scope')) {
+                  child.scope = this.#scope;
+                }
               }
             }
           }
@@ -672,14 +728,14 @@ export default class ARepeat extends HTMLElement {
     }
 
     // Fallback, index-based rendering
-    if (this.#append) {
+    if (this.#appendMode) {
       if (this.#ownedNodes.length === oldData.length) {
         while (this.#ownedNodes.length > data.length) {
           this.#ownedNodes.pop().remove();
         }
 
         data.forEach((item, index) => {
-          if (index < oldData.length && item === oldData[index]) return;
+          if (!scopeChanged && index < oldData.length && item === oldData[index]) return;
           const frag = createNode(item, index);
           if (!frag) return;
           const nodes = Array.from(frag.childNodes);
@@ -705,7 +761,9 @@ export default class ARepeat extends HTMLElement {
       return;
     }
 
-    const canOptimize = parent.children.length === oldData.length;
+    const canOptimize =
+      parent.children.length === oldData.length &&
+      parent.childNodes.length === oldData.length;
 
     if (canOptimize) {
       const children = Array.from(parent.children);
@@ -715,7 +773,7 @@ export default class ARepeat extends HTMLElement {
       }
 
       data.forEach((item, index) => {
-        if (index < oldData.length && item === oldData[index]) {
+        if (!scopeChanged && index < oldData.length && item === oldData[index]) { // <-- and here
           this.log?.('#render()', this.#logProps({data}));
           return;
         }
@@ -770,7 +828,7 @@ export default class ARepeat extends HTMLElement {
    */
   #subscribe() {
     this.#cleanup();
-    if (!this.#prop) return;
+    if (!this.#prop || this.#scopePending) return;
 
     let source = this.#model;
     let initialValue = this.#model ?
@@ -787,7 +845,7 @@ export default class ARepeat extends HTMLElement {
     if(!source) return;
 
     const busKey = Bus.getKey(source, this.#prop);
-    this.#unsubscribe = crosstownBus.hopOn(busKey, (val) => { this.#render(val) });
+    this.#unsubscribe = crosstownBus.hopOn(busKey, (val) => { this.#render(val); });
     this.log?.('#subscribe()', this.#logProps());
   }
 
@@ -812,11 +870,11 @@ export default class ARepeat extends HTMLElement {
 
   // --- Getters / Setters ---
 
-  get append() { return this.#append }
-  set append(value) { this.toggleAttribute('append', !!value) }
+  get appendMode() { return this.#appendMode }
+  set appendMode(value) { this.toggleAttribute('append', !!value); }
 
   get debug() { return this.hasAttribute('debug') }
-  set debug(value) { this.setAttribute('debug', !!value) }
+  set debug(value) { this.setAttribute('debug', !!value); }
 
   /**
    * Gets or sets the unique key property name for keyed rendering.
@@ -864,6 +922,8 @@ export default class ARepeat extends HTMLElement {
   set scope(value) {
     if (this.#scope === value) return;
     if (typeof value === 'object' && value !== null) {
+      ++this.#scopeLoadId;
+      this.#scopePending = false;
       this.#scope = value;
       if (this.#isConnected && this.#prop) this.#subscribe();
     } else {

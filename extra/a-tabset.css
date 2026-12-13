@@ -1,42 +1,108 @@
+/**
+ * @file a-tabset.css
+ * @version 4.0
+ */
+
 a-tabset {
-	--atabset-bg1-color: hsl(45, 40%, 98.039%);
-  --atabset-bg2-color: hsl(40, 23.077%, 94.902%);
-  --atabset-bg3-color: hsl(40, 17.647%, 90%);
-  --atabset-bg4-color: hsl(38.182, 15.068%, 85.686%);
-  --atabset-border-color: hsl(40, 17.647%, 83.333%);
-  --atabset-text-color: hsl(36, 8.8757%, 33.137%);
-  --atabset-tab-radius: 5px;
-  --atabset-content-radius: 0 0 10px 10px;
-  --atabset-tab-padding: .25rem;
-  --atabset-content-padding: 1rem;
-  --atabset-transition: all .25s;
-  /* height: 70svh; */
-  /* overflow: auto; */
+  --accent-color: orange;
+  --bg-color: light-dark(seashell, darkslategray);
+  --txt-color: light-dark(rgb(80, 80, 80), white);
+  color-scheme: light dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  a-tabset {
-    --atabset-bg1-color: rgb(20, 20, 20);
-    --atabset-bg2-color: rgb(40,40,40);
-    --atabset-bg3-color: rgb(60, 60, 60);
-    --atabset-bg4-color:  rgb(80, 80, 80);
-    --atabset-border-color: dimgray;
-    --atabset-text-color: snow;
-  }
+a-tabset [slot="label"] {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  height: 100%;
+  padding: .5rem;
 }
+
+a-tabset [slot="label"]:hover {
+  font-weight: bold;
+}
+
+a-tabset::part(wrapper) {
+  color: var(--txt-color);
+}
+
+a-tabset::part(tabs) {}
+a-tabset::part(tab) {}
+
+a-tabset::part(tab active) {
+  background: var(--bg-color);
+  font-weight: bold;
+}
+
+a-tabset::part(panels) {
+  background: var(--bg-color);
+}
+
+a-tabset::part(panel) {
+  padding: 1rem;
+  transition: opacity .5s ease;
+}
+
+a-tabset::part(panel active) {}
+
+/* --- Example A: a-tabset is height of tallest panel --- */
+a-tabset > [slot="content"] { height: max-content; }
+
+/* --- Example B: a-tabset is height of active panel --- */
+
+a-tabset::part(panel) {
+  height: 0;
+  overflow: hidden;
+}
+
+a-tabset::part(panel active) {
+  height: max-content;
+  min-height: max-content;
+  overflow: visible;
+}
+
+/* --- /Example B --- */
+
+/*************************************************
+ Borders: Row / Row-Reverse
+*************************************************/
+
+a-tabset[align="row"]::part(tab),
+a-tabset[align="row"] [slot="label"]
+{ border-radius: 5px 5px 0 0; }
+
+a-tabset[align="row"]::part(tab active),
+a-tabset[align="row"] [slot="label"]:active
+{ border-top: 1px solid var(--accent-color); }
+
+a-tabset[align="row-reverse"]::part(tab),
+a-tabset[align="row-reverse"] [slot="label"]
+{ border-radius: 0 0 5px 5px; }
+
+a-tabset[align="row-reverse"]::part(tab active),
+a-tabset[align="row-reverse"] [slot="label"]:active
+{ border-bottom: 1px solid var(--accent-color); }
+
+/*************************************************
+Borders: Column / Column-Reverse
+*************************************************/
+
+a-tabset[align="column"]::part(tab),
+a-tabset[align="column"] [slot="label"]
+{ border-radius: 5px 0 0 5px; }
+
+a-tabset[align="column"]::part(tab active),
+a-tabset[align="column"] [slot="label"]:active
+{ border-left: 1px solid var(--accent-color); }
+
+a-tabset[align="column-reverse"]::part(tab),
+a-tabset[align="column-reverse"] [slot="label"]
+{ border-radius: 0 5px 5px 0; }
+
+a-tabset[align="column-reverse"]::part(tab active),
+a-tabset[align="column-reverse"] [slot="label"]:active
+{ border-right: 1px solid var(--accent-color); }
 
 @media (max-width: 450px) {
-  a-tabset {
-    --atabset-content-padding: .5rem 0;
-  }
+  a-tabset::part(panel) { padding: 0; }
 }
-
-/* wraps both tablist and tabpanels */
-a-tabset::part(wrapper) {}
-
-/* holds all the tab titles */
-a-tabset::part(tablist){}
-
-/* holds all the content panels*/
-a-tabset::part(tabpanels) {}
-

@@ -1,7 +1,7 @@
 {
   "name": "a-bind",
-  "description": "Data-binding for Custom Elements and ESM Modules.",
-  "version": "3.5",
+  "description": "Declarative data-binding and templating for Custom Elements and ESM Modules.",
+  "version": "3.8",
   "license": "GPL-3.0-or-later",
   "author": "Holmes Bryant <webmaastaa@gmail.com>",
   "homepage": "https://github.com/HolmesBryant/a-bind",

@@ -7,7 +7,7 @@
  *
  * @author Holmes Bryant
  * @license GPL-3.0
- * @version 1.0
+ * @version 1.2
  */
 
 import PathResolver from './PathResolver.js';
@@ -140,6 +140,19 @@ export default class Loader {
   async #getDomElement(selector, context) {
       if (typeof document === 'undefined') return null;
 
+      const tester = document.createDocumentFragment();
+      const parts = selector.includes('>>>')
+        ? selector.split('>>>').map(s => s.trim())
+        : [selector];
+
+      for (const part of parts) {
+        try {
+          tester.querySelector(part);
+        } catch (error) {
+          throw new Error(`Loader: Invalid selector "${selector}"`, { cause: error });
+        }
+      }
+
       // wait for Document Ready if loading
       if (!context || context === document) {
         if (document.readyState === 'loading') {
@@ -179,6 +192,10 @@ export default class Loader {
         // Attempt to find the element, retry until timeout
         elem = await this.#when(findNode, this.timeout, 50);
       } catch (error) {
+        if (error?.name === 'SyntaxError') {
+          throw new Error(`Loader: Invalid selector "${selector}"`, { cause: error });
+        }
+
         // timeout reached
         return null;
       }
@@ -311,7 +328,8 @@ export default class Loader {
       } catch (e) {
         throw e;
       }
-      await this.wait(pollInterval);
+      // await this.wait(pollInterval);
+      await new Promise(r => setTimeout(r, pollInterval));
     }
   }
 

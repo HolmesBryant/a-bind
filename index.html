@@ -3,22 +3,20 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>a-bind Web Component</title>
+	<title>A-Bind Web Component</title>
   <meta description="A web component that performs one-way and two-way data binding for javascript objects and custom elements.">
+  <script type="module">
+    import ABind, {loader} from './dist/a-bind.min.js';
+    // import ABind, {loader} from './src/index.js';
 
-  <script type="importmap">
-  	{
-  		"imports": {
-  			"testObject": "/extra/testObject.js"
-  		}
-  	}
+    import testObject from './extra/testObject.js';
+    import inputSchema from './extra/inputSchema.js';
+    import TestComponent from './extra/test-component.js';
+
+    loader.define('testObject', testObject);
+    loader.define('inputSchema', inputSchema);
   </script>
 
-  <script type="module" src="dist/a-bind.min.js"></script>
-  <!-- <script type="module" src="src/index.js"></script> -->
-
-  <script type="module" src="extra/test-component.js"></script>
-  <script type="module" src="extra/testObject.js"></script>
 	<script type="module" src="extra/a-markdown.min.js"></script>
   <script type="module" src="extra/a-tabset.min.js"></script>
   <script type="module" src="extra/a-code.min.js"></script>
@@ -28,6 +26,9 @@
   <link rel="stylesheet" href="extra/a-tabset.css">
 
 	<style>
+		.card { min-width: 200px; }
+
+		/* tab content */
 	  [slot="content"] {
 	    height: 100svh;
 	    overflow: auto;
@@ -37,28 +38,864 @@
 </head>
 <body>
 	<header>
-		<h1>a-bind Web Component</h1>
-		<p>A web component that performs one-way and two-way data binding for ECMAScript objects and custom elements.</p>
-
-    <p><a href="tests/index.html" target="_blank">Tests</a></p>
-
-		<details id="readme">
-			<summary>README</summary>
-			<a-markdown highlight file=""> </a-markdown>
-		</details>
+		<h1>A-Bind Web Component</h1>
+		<p>
+			Declarative data-binding and templating for Custom Elements and ESM Modules.
+    	(<a href="https://github.com/HolmesBryant/a-bind" target="_blank">Repo</a> | <a href="tests/index.html" target="_blank">Tests</a>)
+		</p>
 	</header>
 
-	<a-tabset active="1">
-		<span slot="title">Custom Element</span>
-		<div slot="content" src="tab-component.html"></div>
+	<h2>Demo</h2>
 
-		<span slot="title">JS Object</span>
-		<div slot="content" src="tab-object.html">
-			Working on it...
+	<a-tabset active="1" no-sanitize justify="stretch">
+		<span slot="label">Basic</span>
+		<div slot="content">
+			<details class="smooth" name="basic">
+			<summary>Model</summary>
+					<a-code highlight="javascript" file="basic.js"></a-code>
+			</details>
+
+			<details class="smooth" name="basic">
+			<summary>Setup</summary>
+
+				<a-code highlight>
+					<textarea>
+						<head>
+							<script type="module" src="a-bind.min.js"></script>
+						</head>
+						<body>
+							<!-- model paths are relative to the a-bind script location -->
+							<a-bindgroup model="mod:./basic.js">
+								<!-- Examples are children of <a-bindgroup> -->
+							</a-bindgroup>
+						</body>
+					</textarea>
+				</a-code>
+			</details>
+
+			<details open class="smooth" name="basic">
+			<summary>Examples</summary>
+
+				<a-bindgroup model="mod:../basic.js">
+					<fieldset class="flex stretch">
+					<legend>Basic Input</legend>
+
+						<label class="card flex1 flex column">
+							Input
+							<a-bind prop="value">
+								<input id="demo-basic-input">
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="value">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+							<summary class="nofrills">Code</summary>
+							<div>
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="value">
+
+											<input>
+										</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="value">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Color Input</legend>
+
+						<label class="card flex1 flex column">
+							Input
+							<a-bind prop="colorValue">
+								<input type="color" id="demo-color-input">
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="colorValue">
+								<a-bind pull prop="colorValue" elem-prop="style.background">
+									<output></output>
+								</a-bind>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+							<summary class="nofrills">Code</summary>
+							<div>
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="colorValue">
+
+												<input type="color">
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="colorValue">
+
+												<a-bind
+													pull
+													prop="colorValue"
+													elem-prop="style.background">
+
+													<output></output>
+												</a-bind>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Select Input</legend>
+
+						<label class="card flex1 flex column">
+							Input
+							<a-bind prop="selectedValue">
+								<select id="demo-select">
+									<option>foo</option>
+									<option>bar</option>
+									<option>baz</option>
+								</select>
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="selectedValue">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+							<summary class="nofrills">Code</summary>
+							<div>
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="selectedValue">
+
+												<select>
+													<option>foo</option>
+													<option>bar</option>
+													<option>baz</option>
+												</select>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="selectedValue">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Select [multiple]</legend>
+
+						<label class="card flex1 flex column">
+							Input
+							<a-bind prop="selectedMultiValue">
+								<select multiple id="demo-select">
+									<option>foo</option>
+									<option>bar</option>
+									<option>baz</option>
+									<option>boom</option>
+								</select>
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="selectedMultiValue">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+							<summary class="nofrills">Code</summary>
+							<div>
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="selectedMultiValue">
+
+												<select multiple>
+													<option>foo</option>
+													<option>bar</option>
+													<option>baz</option>
+													<option>boom</option>
+												</select>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="selectedMultiValue">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Checkbox</legend>
+						<label class="card flex1 flex column">
+							value="foo"
+							<a-bind prop="checkboxValue">
+								<input type="checkbox" id="demo-basic-checkbox" value="foo">
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="checkboxValue">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+							<summary class="nofrills">Code</summary>
+
+							<div>
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="checkboxValue">
+
+												<input
+													type="checkbox"
+													value="foo">
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="checkboxValue">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Checkbox (Boolean)</legend>
+						<label class="card flex1 flex column">
+							no value
+							<a-bind prop="checkboxBool" elem-prop="checked">
+								<input type="checkbox" id="demo-basic-checkbox-bool">
+							</a-bind>
+						</label>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="checkboxBool">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+						<summary class="nofrills">Code</summary>
+						<div>
+							<div class="flex stretch">
+								<a-code highlight class="card flex1">
+									<textarea>
+										<a-bind
+											prop="checkboxBool"
+											elem-prop="checked">
+
+											<input
+												type="checkbox">
+										</a-bind>
+									</textarea>
+								</a-code>
+
+								<a-code highlight class="card flex1">
+									<textarea>
+										<a-bind
+											pull
+											prop="checkboxBool">
+
+											<output></output>
+										</a-bind>
+									</textarea>
+								</a-code>
+							</div>
+						</div>
+					</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Radio Inputs</legend>
+
+						<label class="card flex column flex1">
+							value="foo"
+							<a-bind prop="radioValue">
+								<input type="radio" name="demo-basic-radios" value="foo">
+							</a-bind>
+						</label>
+
+						<label class="card flex column flex1">
+							value="bar"
+							<a-bind prop="radioValue">
+								<input type="radio" name="demo-basic-radios" value="bar">
+							</a-bind>
+						</label>
+
+						<div class="card flex column flex1">
+							<strong>Value</strong>
+							<a-bind pull prop="radioValue">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+						<summary class="nofrills">Code</summary>
+
+							<div><!--required for "smooth" -->
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="radioValue">
+
+												<input
+													type="radio"
+													name="radios"
+													value="foo">
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="radioValue">
+
+												<input
+													type="radio"
+													name="radios"
+													value="bar">
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="radioValue">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex stretch">
+					<legend>Range / Progress</legend>
+						<div class="card flex1 flex column">
+							<label for="basic-range">Range</label>
+							<a-bind prop="numberValue">
+								<input type="range" min="0" max="100">
+							</a-bind>
+						</div>
+
+						<div class="card flex1 flex column">
+							<label for="basic-progress">Progress</label>
+							<a-bind prop="numberValue">
+								<progress min="0" max="100"></progress>
+							</a-bind>
+						</div>
+
+						<div class="card flex1 flex column">
+							<strong>Value</strong>
+							<a-bind pull prop="numberValue">
+								<output></output>
+							</a-bind>
+						</div>
+
+						<details class="smooth">
+						<summary class="nofrills">Code</summary>
+
+							<div><!--required for "smooth" -->
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="numberValue">
+
+												<input
+													type="range"
+													min="0"
+													 max="100">
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="numberValue">
+
+												<progress
+													min="0"
+													max="100">
+												</progress>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												prop="numberValue">
+
+											<output></output>
+										</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+
+					<hr>
+
+					<fieldset class="flex column stretch">
+					<legend>Buttons</legend>
+						<div class="flex stretch">
+							<label class="card flex column flex1">
+								value="foo"
+								<a-bind push prop="buttonValue" event="click">
+									<button id="demo-basic-buttonA" value="foo">Click for "foo"</button>
+								</a-bind>
+							</label>
+
+							<label class="card flex column flex1">
+								value="bar"
+								<a-bind push prop="buttonValue" event="click">
+									<button id="demo-basic-buttonB" value="bar">Click for "bar"</button>
+								</a-bind>
+							</label>
+
+							<label class="card flex column flex1">
+								func="notify"
+								<a-bind prop="buttonValue" event="click" func="notify">
+									<button id="demo-basic-buttonC">Click Me!</button>
+								</a-bind>
+							</label>
+
+							<div class="card flex column flex1">
+								<strong>Value</strong>
+								<a-bind pull prop="buttonValue">
+									<output></output>
+								</a-bind>
+							</div>
+						</div>
+
+						<details class="smooth">
+						<summary class="nofrills">Code</summary>
+
+							<div><!-- required for "smooth" -->
+								<div class="flex stretch">
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												push
+												prop="buttonValue"
+												event="click">
+
+												<button
+													value="foo">
+													Click for "foo"
+												</button>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												push
+												prop="buttonValue"
+												event="click">
+
+												<button
+													value="bar">
+													Click for "bar"
+												</button>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												prop="buttonValue"
+												event="click"
+												func="notify">
+
+												<button>
+													Click Me!
+												</button>
+											</a-bind>
+										</textarea>
+									</a-code>
+
+									<a-code highlight class="card flex1">
+										<textarea>
+											<a-bind
+												pull
+												 prop="buttonValue">
+
+												<output></output>
+											</a-bind>
+										</textarea>
+									</a-code>
+								</div>
+							</div>
+						</details>
+					</fieldset>
+				</a-bindgroup>
+			</details>
 		</div>
 
-		<span slot="title">DOM to DOM</span>
-		<div slot="content" src="tab-dom.html">
+		<span slot="label">Custom Element</span>
+		<!-- <div slot="content" data-tabsrc="tab-component.html">Loading...</div> -->
+		<div slot="content">
+			<details name="comp-details">
+	    <summary>Model (test-component)</summary>
+	      <a-code highlight="javascript" file="extra/test-component.js">
+	      </a-code>
+	    </details>
+
+	    <details name="comp-details" class="smooth">
+	    <summary>Setup</summary>
+	      <a-code highlight>
+	        <textarea>
+	          <!-- index.html -->
+	          <head>
+	            <script type="module" src="path/to/test-component.js"></script>
+	          </head>
+
+	          <body>
+	            <!-- The content of the [generic] slotted
+	            `<template>` element below is injected into
+	            the component's shadow DOM as children of
+	            `<a-bindgroup model="this" prop="value">...</a-bindgroup>`.
+	            This means the `<a-bind>` elements in the template
+	            don't need to define a model or a property. -->
+
+	            <test-component property="..." newVal="...">
+	              <strong slot="label">...</strong>
+
+	              <template>
+	                ....
+	              </template>
+	            </test-component>
+	          </body>
+	        </textarea>
+	      </a-code>
+	    </details>
+
+	    <details open name="comp-details" class="smooth">
+	    <summary>Examples</summary>
+
+	      <!-- text input -->
+	      <test-component
+	        property="textValue"
+	        newval="New Value">
+
+	        <strong slot="label">input type="text/email/etc."</strong>
+	        <template>
+	          <a-bind>
+	            <input name="ipt">
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- color input -->
+	      <test-component
+	        property="colorValue"
+	        newval="#ffa500">
+
+	        <strong slot="label">input type="color"</strong>
+	        <template>
+	          <div class="flex">
+	            <a-bind>
+	              <input type="color" name="clr">
+	            </a-bind>
+	            <a-bind>
+	              <a-bind pull elem-prop="style.background">
+	                <output></output>
+	              </a-bind>
+	            </a-bind>
+	          </div>
+	        </template>
+	      </test-component>
+
+	      <!-- select -->
+	      <test-component
+	        property="selectedValue"
+	        newval="foo">
+
+	        <strong slot="label">select (basic)</strong>
+	        <template>
+	          <a-bind>
+	            <select name="sela">
+	              <option>foo</option>
+	              <option>bar</option>
+	              <option>baz</option>
+	            </select>
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- select (dynamic options A) -->
+	      <test-component
+	        property="selectedValue"
+	        newval="foo">
+
+	        <strong slot="label">select (dynamic options | label == value)</strong>
+	        <template>
+	          <a-bind>
+	            <select id="selb"></select>
+	          </a-bind>
+
+	          <a-repeat prop="optionsA" target="#selb">
+	            <template>
+	              <option>{{item}}</option>
+	            </template>
+	          </a-repeat>
+	        </template>
+	      </test-component>
+
+	      <!-- select (dynamic options B) -->
+	      <test-component
+	        property="selectedValue"
+	        newval="foo">
+
+	        <strong slot="label">select (dynamic options | label != value)</strong>
+	        <template>
+	          <a-bind>
+	            <select id="selc"></select>
+	          </a-bind>
+
+	          <a-repeat prop="optionsB" target="#selc">
+	            <template>
+	              <option value="{{value}}">{{label}}</option>
+	            </template>
+	          </a-repeat>
+	        </template>
+	      </test-component>
+
+	      <!-- select (multiple)-->
+	      <test-component
+	        property="selectedArray"
+	        newval="['bar', 'baz']">
+
+	        <strong slot="label">select [multiple]</strong>
+	        <template>
+	          <a-bind>
+	            <select multiple name="ce-select-multi">
+	              <option>foo</option>
+	              <option>bar</option>
+	              <option>baz</option>
+	              <option>boom</option>
+	            </select>
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- datalist -->
+	      <test-component
+	        property="optionsA"
+	        newval="['bing', 'bang', 'boom']">
+
+	        <strong slot="label">datalist</strong>
+	        <template>
+	          <input name="input" list="tc-datalist">
+	          <datalist id="tc-datalist"></datalist>
+	          <a-repeat target="dom:#tc-datalist">
+	            <template>
+	              <option>{{item}}</option>
+	            </template>
+	          </a-repeat>
+	        </template>
+	      </test-component>
+
+	      <!-- checkbox boolean -->
+	      <test-component
+	        property="isChecked"
+	        newval="false">
+
+	        <strong slot="label">checkbox (boolean)</strong>
+	        <template>
+	          <a-bind elem-prop="checked">
+	            <input name="input" type="checkbox">
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- checkbox value -->
+	      <test-component
+	        property="checkboxValue"
+	        newval="foo">
+
+	        <strong slot="label">checkbox value="bar"</strong>
+	        <template>
+	          <a-bind>
+	            <input name="input" type="checkbox" value="bar">
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- radio -->
+	      <test-component
+	        property="selectedValue"
+	        newval="foo">
+
+	        <template>
+	          <fieldset class="flex column gap4">
+	          <legend>Radio Inputs</legend>
+	              <div class="flex column gap0">
+	                <label
+	                  for="tc-radio-foo">
+	                  value="foo"
+	                </label>
+	                <a-bind>
+	                  <input
+	                    type="radio"
+	                    name="tc-radios"
+	                    id="tc-radio-foo"
+	                    value="foo">
+	                </a-bind>
+	              </div>
+
+	              <div class="flex column gap0">
+	                <label
+	                  for="tc-radio-bar">
+	                  value="bar"
+	                </label>
+	                <a-bind>
+	                  <input
+	                    type="radio"
+	                    name="tc-radios"
+	                    id="tc-radio-bar"
+	                    value="bar">
+	                </a-bind>
+	              </div>
+	          </fieldset>
+	        </template>
+	      </test-component>
+
+	      <!-- Range -->
+	      <test-component
+	        property="rangeValue"
+	        newval="95">
+	        <strong slot="label">Range</strong>
+	        <template>
+	          <a-bind>
+	            <input type="range" name="rng">
+	          </a-bind>
+	        </template>
+	      </test-component>
+
+	      <!-- Progress -->
+	      <test-component
+	        property="rangeValue"
+	        newval="25">
+	        <strong slot="label">Progress</strong>
+	        <template>
+	          <a-bind>
+	            <progress min="0" max="100"></progress>
+	          </a-bind>
+	        </template>
+	      </test-component>
+	    </details>
+		</div>
+
+		<span slot="label">Polymorphic Templating</span>
+		<div slot="content" data-tabsrc="tab-object.html">Loading... </div>
+
+		<span slot="label">DOM to DOM</span>
+		<div slot="content" data-tabsrc="tab-dom.html">
 			Loading...
 		</div>
 	</a-tabset>

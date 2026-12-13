@@ -5,7 +5,7 @@
  *
  * @author Holmes Bryant <Holmes Bryant <https://github.com/HolmesBryant>
  * @license GPL-3.0
- * @version 1.0
+ * @version 1.1
  */
 
 /**
