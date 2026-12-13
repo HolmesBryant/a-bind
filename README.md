@@ -91,7 +91,7 @@ Unlike most reactive frameworks, data binders, and template engines The **ABind*
 
 ### Surgical DOM Updates (Unlike String Template Engines)
 
-- **Pre-Compiled Paths:** String template engines (like Handlebars or Mustache) re-render HTML strings and destroy element state, focus, and event listeners. `<a-repeat>` walks a `<template>` (or its own implicit child markup) **once** to compile exact node paths, then updates only the bound text nodes and attributes.
+- **Pre-Compiled Paths:** String template engines re-render HTML strings and destroy element state, focus, and event listeners. `<a-repeat>` walks a `<template>` (or its own implicit child markup) **once** to compile exact node paths, then updates only the bound text nodes and attributes.
 
 - **Keyed & Optimized Rendering:** Supports keyed node reconciliation (`key="id"`), in-place updates, `append` mode, and rendering into external containers (`target="#list"`).
 - **Caret & Focus Protection:** Avoids clobbering active `contentEditable` elements while the user is typing.
@@ -102,7 +102,7 @@ Instead of writing boilerplate event handlers and serialization glue, `ABind` ha
 
 - **Directional Control:** `pull` (Model → View), `push` (View → Model), `once` (one-time sync), `throttle="300"` (built-in debouncing/throttling), and `func="handleSubmit"` (method invocation).
 
-- **Rich Bindings:** Bind to element properties (`elem-prop`), HTML attributes (`$disabled`), CSS custom properties (`--theme-color`), nested paths (`style.backgroundColor`, `dataset.state`), or even attributes on another HTML element (`attr`).
+- **Rich Bindings:** Bind to element properties (`elem-prop`), CSS custom properties (`--theme-color`), nested paths (`style.backgroundColor`, `dataset.state`), or even attributes on another HTML element (`attr`).
 
 - **Smart Form Controls:** Built-in handling for `<select multiple>`, checkbox groups bound to arrays, boolean checkboxes, radios, JSON serialization, and W3C-tolerant value matching.
 
@@ -121,11 +121,17 @@ In modular apps, HTML often renders before JavaScript modules or async data fini
 ---
 
 ### How ABind Compares
-- **vs. Full Reactive Frameworks (React, Vue, Svelte):** No build step, no Virtual DOM, no framework runtime dependencies, and no Signals/Refs/Proxies required—just plain objects and native HTML elements.
+- **vs. Full Reactive Frameworks (React, Vue, Svelte):** No build step, no Virtual DOM, no framework runtime dependencies, and no Signals/Refs/Proxies required - just plain objects and native HTML elements.
+
 - **vs. String Template Engines (Handlebars, Mustache):** Updates only the exact bound DOM nodes instead of replacing HTML strings, while adding built-in two-way form binding (`<a-bind>`) and async model resolution (`Loader`).
 
 ### When to Choose ABind
-Choose **ABind** when you want lightweight, HTML-native reactivity for Web Components, static or server-rendered sites, dashboards, or micro-frontends without adopting a heavy framework or build pipeline. (If you need full client-side routing, SSR hydration, or massive SPA state orchestration, a full-stack framework may still be a better fit.)
+
+Choose **ABind** when you want lightweight, HTML-native reactivity for Web Components, static or server-rendered sites, dashboards, or micro-frontends without adopting a heavy framework or build pipeline.
+
+### When Not to Choose ABind
+
+If you need full client-side routing, SSR hydration, or massive SPA state orchestration, a full-stack framework may still be a better fit.
 
 </section>
 
