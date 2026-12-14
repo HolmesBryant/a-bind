@@ -135,14 +135,60 @@
   <a-code highlight>
     <textarea>
       <!-- Simplified for illustration -->
-      <a-bindgroup model="testObject">
-        <a-repeat model="inputSchema" prop="inputs">
+      <a-repeat model="inputSchema" prop="inputs">
 
-          <!-- wrapper [boilerplate] -->
-          <template>
+        <!-- wrapper [boilerplate] has no ID -->
+        <template>
+          <strong>Property:</strong>
+          <code>{{prop}}</code>
+
+          <a-bind
+            model="{{model}}"
+            prop="{{prop}}">
+
+            <output></output>
+          </a-bind>
+
+          <a-bind
+            push model="{{model}}"
+            prop={{prop}}
+            event="click">
+
+            <button value="{{newval}}">
+              Set to: {{newval}}
+            </button>
+          </a-bind>
+
+          <strong>{{label}}:</strong>
+
+          <!-- templates with IDs are injected into the slot -->
+          <slot></slot>
+        </template>
+
+        <!--
+          The templates in the Examples are here.
+          They are direct children of <a-repeat>
+        -->
+      </a-repeat>
+    </textarea>
+  </a-code>
+</details>
+
+<details open name="obj-details" class="smooth">
+<summary>Examples</summary>
+
+  <a-repeat model="inputSchema" prop="inputs">
+    <!-- wrapper (boilerplate) template -->
+    <template>
+      <div class="flex stretch">
+        <!-- meta -->
+        <div class="card flex1 flex column">
+          <span>
             <strong>Property:</strong>
             <code>{{prop}}</code>
+          </span>
 
+          <div class="flex wrap">
             <a-bind
               model="{{model}}"
               prop="{{prop}}">
@@ -159,255 +205,204 @@
                 Set to: {{newval}}
               </button>
             </a-bind>
-
-            <strong>{{label}}:</strong>
-
-            <!-- templates with id are injected into the slot -->
-            <slot></slot>
-
-          </template>
-
-          <!--
-            The templates in the Examples are here.
-            They are direct children of <a-repeat>
-          -->
-        </a-repeat>
-      </a-bindgroup>
-    </textarea>
-  </a-code>
-</details>
-
-<details open name="obj-details" class="smooth">
-<summary>Examples</summary>
-
-  <a-bindgroup model="testObject" class="flex column">
-    <a-repeat model="inputSchema" prop="inputs">
-      <!-- wrapper (boilerplate) template -->
-      <template>
-        <div class="flex stretch">
-          <!-- meta -->
-          <div class="card flex1 flex column">
-            <span>
-              <strong>Property:</strong>
-              <code>{{prop}}</code>
-            </span>
-
-            <div class="flex wrap">
-              <a-bind
-                model="{{model}}"
-                prop="{{prop}}">
-
-                <output></output>
-              </a-bind>
-
-              <a-bind
-                push model="{{model}}"
-                prop={{prop}}
-                event="click">
-
-                <button value="{{newval}}">
-                  Set to: {{newval}}
-                </button>
-              </a-bind>
-            </div>
-          </div>
-
-          <!-- Input(s) -->
-          <div class="card flex1 flex column stretch center middle">
-            <strong style="text-align:center">{{label}}:</strong>
-            <!-- templates with id are injected into the slot -->
-            <slot></slot>
           </div>
         </div>
 
-        <details class="smooth">
-          <summary class="nofrills">Code</summary>
-          <a-code highlight>
-            <textarea>{{code}}</textarea>
-          </a-code>
-        </details>
-        <hr>
-      </template>
-
-      <template id="tpl-text">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}">
-            <input type="text">
-          </a-bind>
+        <!-- Input(s) -->
+        <div class="card flex1 flex column stretch center middle">
+          <strong style="text-align:center">{{label}}:</strong>
+          <!-- templates with id are injected into the slot -->
+          <slot></slot>
         </div>
-      </template>
+      </div>
 
-      <template id="tpl-color">
-        <div class="flex center">
-          <a-bindgroup
-            class="flex stretch"
-            model="{{model}}"
-            prop="{{prop}}">
-            <a-bind>
-              <input type="color">
-            </a-bind>
-            <a-bind pull>
-              <a-bind pull elem-prop="style.background">
-                <output></output>
-              </a-bind>
-            </a-bind>
-          </a-bindgroup>
-        </div>
-      </template>
+      <details class="smooth">
+        <summary class="nofrills">Code</summary>
+        <a-code highlight>
+          <textarea>{{code}}</textarea>
+        </a-code>
+      </details>
+      <hr>
+    </template>
 
-      <template id="tpl-select">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}">
-            <select id="{{selectId}}"></select>
-          </a-bind>
-          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
-            <option>{{item}}</option>
-          </a-repeat>
-        </div>
-      </template>
-
-      <template id="tpl-select2">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}">
-            <select id="{{selectId}}"></select>
-          </a-bind>
-          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
-            <option value="{{value}}">{{label}}</option>
-          </a-repeat>
-        </div>
-      </template>
-
-      <template id="tpl-select-multi">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}">
-            <select multiple id="{{selectId}}"></select>
-          </a-bind>
-          <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
-            <option>{{item}}</option>
-          </a-repeat>
-        </div>
-      </template>
-
-      <template id="tpl-datalist">
-        <div class="flex center">
-          <input type="text" list="{{listId}}">
-          <datalist id="{{listId}}"></datalist>
-          <a-repeat model="{{model}}" prop="{{prop}}" target="#{{listId}}">
-            <option>{{item}}</option>
-          </a-repeat>
-        </div>
-      </template>
-
-      <template id="tpl-checkbox-bool">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}" elem-prop="checked">
-            <input type="checkbox" value={{value}}>
-          </a-bind>
-        </div>
-      </template>
-
-      <template id="tpl-checkbox-value">
-        <div class="flex center">
-          <a-bind model="{{model}}" prop="{{prop}}">
-            <input type="checkbox" value="bar">
-          </a-bind>
-        </div>
-      </template>
-
-      <template id="tpl-radio">
-        <a-bindgroup
-          class="flex space-around"
-          model="{{model}}"
-          prop="{{prop}}">
-          <label class="flex column">
-            {{labelFoo}}
-            <a-bind>
-              <input type="radio" name="obj-radios" value="foo">
-            </a-bind>
-          </label>
-
-          <label class="flex column">
-            {{labelBar}}
-            <a-bind>
-              <input type="radio" name="obj-radios" value="bar">
-            </a-bind>
-          </label>
-        </a-bindgroup>
-      </template>
-
-      <template id="tpl-buttonA">
-        <a-bindgroup
-          class="flex column"
-          model="{{model}}"
-          prop="{{prop}}">
-
-          <a-bind event="click">
-            <a-bind pull elem-prop="textContent">
-              <button></button>
-            </a-bind>
-          </a-bind>
-        </a-bindgroup>
-      </template>
-
-      <template id="tpl-buttonB">
-        <a-bindgroup
-          class="flex column"
-          model="{{model}}"
-          prop="{{prop}}">
-
-          <a-bind
-            push
-            event="click">
-
-            <button value="bar">
-              Click Me!
-            </button>
-          </a-bind>
-        </a-bindgroup>
-      </template>
-
-      <template id="tpl-buttonAlert">
-        <a-bindgroup
-          class="flex column"
-          model="{{model}}"
-          prop="{{prop}}">
-
-          <a-bind
-            event="click"
-            func="notify">
-
-            <button>
-              Click Me!
-            </button>
-          </a-bind>
-        </a-bindgroup>
-      </template>
-
-      <template id="tpl-range">
-        <div class="flex center">
-          <a-bind model={{model}} prop="{{prop}}">
-            <input type="range" min="0" max="100">
-          </a-bind>
-        </div>
-      </template>
-
-      <template id="tpl-progress">
-        <div  class="flex center">
-          <a-bind pull model={{model}} prop="{{prop}}">
-            <progress min="0" max="100"></progress>
-          </a-bind>
-        </div>
-      </template>
-
-      <template id="tpl-editable">
-        <a-bind
-          model={{model}}
-          prop="{{prop}}"
-          elem-prop="innerHTML">
-
-          <div contenteditable>
+    <template id="tpl-text">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}">
+          <input type="text">
         </a-bind>
-      </template>
-    </a-repeat>
-  </a-bindgroup>
+      </div>
+    </template>
+
+    <template id="tpl-color">
+      <div class="flex center">
+        <a-bindgroup
+          class="flex stretch"
+          model="{{model}}"
+          prop="{{prop}}">
+          <a-bind>
+            <input type="color">
+          </a-bind>
+          <a-bind pull>
+            <a-bind pull elem-prop="style.background">
+              <output></output>
+            </a-bind>
+          </a-bind>
+        </a-bindgroup>
+      </div>
+    </template>
+
+    <template id="tpl-select">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}">
+          <select id="{{selectId}}"></select>
+        </a-bind>
+        <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+          <option>{{item}}</option>
+        </a-repeat>
+      </div>
+    </template>
+
+    <template id="tpl-select2">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}">
+          <select id="{{selectId}}"></select>
+        </a-bind>
+        <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+          <option value="{{value}}">{{label}}</option>
+        </a-repeat>
+      </div>
+    </template>
+
+    <template id="tpl-select-multi">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}">
+          <select multiple id="{{selectId}}"></select>
+        </a-bind>
+        <a-repeat model="{{model}}" prop="{{optionsProp}}" target="#{{selectId}}">
+          <option>{{item}}</option>
+        </a-repeat>
+      </div>
+    </template>
+
+    <template id="tpl-datalist">
+      <div class="flex center">
+        <input type="text" list="{{listId}}">
+        <datalist id="{{listId}}"></datalist>
+        <a-repeat model="{{model}}" prop="{{prop}}" target="#{{listId}}">
+          <option>{{item}}</option>
+        </a-repeat>
+      </div>
+    </template>
+
+    <template id="tpl-checkbox-bool">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}" elem-prop="checked">
+          <input type="checkbox" value={{value}}>
+        </a-bind>
+      </div>
+    </template>
+
+    <template id="tpl-checkbox-value">
+      <div class="flex center">
+        <a-bind model="{{model}}" prop="{{prop}}">
+          <input type="checkbox" value="bar">
+        </a-bind>
+      </div>
+    </template>
+
+    <template id="tpl-radio">
+      <a-bindgroup
+        class="flex space-around"
+        model="{{model}}"
+        prop="{{prop}}">
+        <label class="flex column">
+          {{labelFoo}}
+          <a-bind>
+            <input type="radio" name="obj-radios" value="foo">
+          </a-bind>
+        </label>
+
+        <label class="flex column">
+          {{labelBar}}
+          <a-bind>
+            <input type="radio" name="obj-radios" value="bar">
+          </a-bind>
+        </label>
+      </a-bindgroup>
+    </template>
+
+    <template id="tpl-buttonA">
+      <a-bindgroup
+        class="flex column"
+        model="{{model}}"
+        prop="{{prop}}">
+
+        <a-bind event="click">
+          <a-bind pull elem-prop="textContent">
+            <button></button>
+          </a-bind>
+        </a-bind>
+      </a-bindgroup>
+    </template>
+
+    <template id="tpl-buttonB">
+      <a-bindgroup
+        class="flex column"
+        model="{{model}}"
+        prop="{{prop}}">
+
+        <a-bind
+          push
+          event="click">
+
+          <button value="bar">
+            Click Me!
+          </button>
+        </a-bind>
+      </a-bindgroup>
+    </template>
+
+    <template id="tpl-buttonAlert">
+      <a-bindgroup
+        class="flex column"
+        model="{{model}}"
+        prop="{{prop}}">
+
+        <a-bind
+          event="click"
+          func="notify">
+
+          <button>
+            Click Me!
+          </button>
+        </a-bind>
+      </a-bindgroup>
+    </template>
+
+    <template id="tpl-range">
+      <div class="flex center">
+        <a-bind model={{model}} prop="{{prop}}">
+          <input type="range" min="0" max="100">
+        </a-bind>
+      </div>
+    </template>
+
+    <template id="tpl-progress">
+      <div  class="flex center">
+        <a-bind pull model={{model}} prop="{{prop}}">
+          <progress min="0" max="100"></progress>
+        </a-bind>
+      </div>
+    </template>
+
+    <template id="tpl-editable">
+      <a-bind
+        model={{model}}
+        prop="{{prop}}"
+        elem-prop="innerHTML">
+
+        <div contenteditable>
+      </a-bind>
+    </template>
+  </a-repeat>
 </details>
